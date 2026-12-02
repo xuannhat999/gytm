@@ -163,7 +163,12 @@ fn get_root_path_from_browser(browser: &Browser) -> Option<PathBuf> {
             "librewolf/librewolf",
             ".var/app/io.gitlab.LibreWolf-Community/.librewolf",
         ],
-        Browser::Zen => vec!["zen", ".var/app/app.zen_browser.zen/data/zen"],
+        Browser::Zen => vec![
+            "zen",
+            ".zen",
+            ".var/app/app.zen_browser.zen/data/zen",
+            ".var/app/app.zen_browser.zen/.zen/",
+        ],
     };
     for p in roots {
         let temp_path = config_dir.join(p);
