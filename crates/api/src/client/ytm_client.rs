@@ -350,7 +350,7 @@ impl YtmClient {
         if text.contains("STATUS_SUCCEEDED") {
             Ok(())
         } else {
-            Err(YError::UpdatePlaylist)
+            Err(YError::EditPlaylist)
         }
     }
 
@@ -382,7 +382,7 @@ impl YtmClient {
         if text.contains("STATUS_SUCCEEDED") {
             Ok(())
         } else {
-            Err(YError::UpdatePlaylist)
+            Err(YError::EditPlaylist)
         }
     }
 
@@ -417,7 +417,7 @@ impl YtmClient {
             },
         };
         let response = self
-            .post(ytm_endpoint!("like/removelike"))
+            .post(ytm_endpoint!("like/like"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()

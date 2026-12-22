@@ -64,16 +64,13 @@ pub enum YError {
     MpvCmdSenderError(#[from] tokio::sync::mpsc::error::SendError<MpvCommand>),
 
     #[error("Update playlist error")]
-    UpdatePlaylist,
+    EditPlaylist,
 
     #[error("Invalid file content in: {0}")]
     InvalidFileContent(PathBuf),
 
     #[error("Extract chromium cookie failed: {0}")]
     RookieError(String),
-
-    #[error("Bad HTTP Status from: {0}")]
-    BadStatus(String),
 }
 
 pub type YResult<T> = std::result::Result<T, YError>;

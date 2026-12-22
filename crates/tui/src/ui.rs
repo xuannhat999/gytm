@@ -1,7 +1,8 @@
+use std::fmt::Write as _;
 use std::vec;
 
 use crate::app::App;
-use crate::helper::{format_time, progress_ratio};
+use crate::helper::{StackBuf, format_time, progress_ratio, write_time};
 use api::protocol::ApiLoadingKind;
 use config::Config;
 use data::api_client::{ALL_BROWSERS, BrowserEngine};
@@ -565,15 +566,14 @@ fn render_player(frame: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             .left_aligned();
             frame.render_widget(song_info, horizontal_layout[0]);
             let ratio = progress_ratio(time_pos, playing_song.duration);
-            let text_time = format!(
-                "{} / {}",
-                format_time(time_pos as u32),
-                format_time(playing_song.duration),
-            );
+            let mut time_buf = StackBuf::<32>::new();
+            let _ = write_time(&mut time_buf, time_pos as u32);
+            let _ = time_buf.write_str(" / ");
+            let _ = write_time(&mut time_buf, playing_song.duration);
             let progress = Gauge::default()
                 .gauge_style(Style::default().fg(theme.primary).bg(theme.secondary))
                 .ratio(ratio)
-                .label(text_time);
+                .label(Span::raw(time_buf.as_str()));
             frame.render_widget(progress, vertical_layout[1]);
         }
     }
