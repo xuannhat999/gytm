@@ -18,7 +18,7 @@ pub struct Song {
     pub artist: String,
     pub set_video_id: String,
     pub video_id: String,
-    pub duration: String,
+    pub duration: u32,
 }
 
 #[derive(PartialEq)]

@@ -1,11 +1,10 @@
 use std::vec;
 
 use crate::app::App;
-use crate::helper;
+use crate::helper::{format_time, progress_ratio};
 use api::protocol::ApiLoadingKind;
 use config::Config;
 use data::api_client::{ALL_BROWSERS, BrowserEngine};
-use data::app::PopupState::SelectBrowser;
 use data::app::{
     AppPage, CreatePlaylistFocus, FocusArea, PlayMode, PlayerStatus, PopupState, PrivacyType,
     SearchSongSource,
@@ -365,7 +364,7 @@ fn render_songs(
             Cell::from((i + 1).to_string()),
             Cell::from(song.title.as_str()),
             Cell::from(song.artist.as_str()),
-            Cell::from(song.duration.as_str()),
+            Cell::from(format_time(song.duration)),
         ])
         .style(theme.text_style())
     });
@@ -451,7 +450,7 @@ fn render_queue(
                 Cell::from((i + 1).to_string()),
                 Cell::from(song.title.as_str()),
                 Cell::from(song.artist.as_str()),
-                Cell::from(song.duration.as_str()),
+                Cell::from(format_time(song.duration)),
             ])
             .fg(theme.primary)
             .bold()
@@ -461,7 +460,7 @@ fn render_queue(
                 Cell::from((i + 1).to_string()),
                 Cell::from(song.title.as_str()),
                 Cell::from(song.artist.as_str()),
-                Cell::from(song.duration.as_str()),
+                Cell::from(format_time(song.duration)),
             ])
             .style(theme.text_style())
         }
@@ -565,11 +564,11 @@ fn render_player(frame: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             ])
             .left_aligned();
             frame.render_widget(song_info, horizontal_layout[0]);
-            let ratio = helper::progress_ratio(time_pos, &playing_song.duration);
+            let ratio = progress_ratio(time_pos, playing_song.duration);
             let text_time = format!(
                 "{} / {}",
-                helper::format_time(time_pos),
-                playing_song.duration
+                format_time(time_pos as u32),
+                format_time(playing_song.duration),
             );
             let progress = Gauge::default()
                 .gauge_style(Style::default().fg(theme.primary).bg(theme.secondary))
@@ -754,12 +753,11 @@ fn render_search_songs(frame: &mut Frame, app: &mut App, area: Rect, theme: &The
     if search_songs.is_empty() {
         return;
     }
-
     let rows = search_songs.iter().map(|song| {
         Row::new([
-            song.title.as_str(),
-            song.artist.as_str(),
-            song.duration.as_str(),
+            Cell::from(song.title.as_str()),
+            Cell::from(song.artist.as_str()),
+            Cell::from(format_time(song.duration)),
         ])
         .style(theme.text_style())
     });
@@ -1134,7 +1132,7 @@ fn render_select_profile_popup(
 
 // BROWSER
 fn render_select_browser_popup(frame: &mut Frame, app: &mut App, area: Rect, config: &Config) {
-    let SelectBrowser { browsers_liststate } = &mut app.popup_state else {
+    let PopupState::SelectBrowser { browsers_liststate } = &mut app.popup_state else {
         return;
     };
     let block = Block::default()

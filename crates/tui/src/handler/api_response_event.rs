@@ -42,7 +42,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &Player
                     }
                 }
             }
-            Err(YError::AlreadyInPlaylist) => {
+            Err(YError::UpdatePlaylist) => {
                 app.noti
                     .notify(NotifyType::Error, "Song already in playlist".to_string());
             }

@@ -63,8 +63,8 @@ pub enum YError {
     #[error("Command Sender Error: {0}")]
     MpvCmdSenderError(#[from] tokio::sync::mpsc::error::SendError<MpvCommand>),
 
-    #[error("Song alredy saved in playlist")]
-    AlreadyInPlaylist,
+    #[error("Update playlist error")]
+    UpdatePlaylist,
 
     #[error("Invalid file content in: {0}")]
     InvalidFileContent(PathBuf),
@@ -72,7 +72,7 @@ pub enum YError {
     #[error("Extract chromium cookie failed: {0}")]
     RookieError(String),
 
-    #[error("Bad Status from: {0}")]
+    #[error("Bad HTTP Status from: {0}")]
     BadStatus(String),
 }
 

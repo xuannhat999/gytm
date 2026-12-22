@@ -1,5 +1,5 @@
 use api::{
-    YtmService,
+    client::service::YtmService,
     protocol::{ApiRequest, ApiResponse},
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};

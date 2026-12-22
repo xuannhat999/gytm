@@ -1,4 +1,7 @@
-use crate::{cookies::load_cookies, parser, ytm_client::YtmClient};
+use crate::{
+    client::{parser, ytm_client::YtmClient},
+    cookies::load_cookies,
+};
 use data::{
     api_client::{Account, SearchType},
     app::{Playlist, PrivacyType, Song},

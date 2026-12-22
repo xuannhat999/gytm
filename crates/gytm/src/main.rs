@@ -1,5 +1,5 @@
 use api::{
-    YtmClient, YtmService,
+    client::{service::YtmService, ytm_client::YtmClient},
     protocol::{ApiRequest, ApiResponse},
 };
 use config::Config;
@@ -60,16 +60,16 @@ async fn main() -> YResult<()> {
     let mut app = App::new(player_state, client_state, queue_state, &config, api_cmd_tx);
 
     println!("󱘖 Connecting to YouTube Music...");
-    let dao = match YtmClient::new(&app.client_state).await {
+    let ytm_client = match YtmClient::new(&app.client_state).await {
         Ok(d) => d,
         Err(e) => {
             log_to_file(&e);
             std::process::exit(1);
         }
     };
-    let is_logged_out = dao.sapisid.is_none();
+    let is_logged_out = ytm_client.sapisid.is_none();
 
-    let bus = YtmService::new(dao);
+    let bus = YtmService::new(ytm_client);
     spawn_api_worker(api_cmd_rx, api_res_tx, bus);
     if !is_logged_out {
         app.api_cmd_tx.send(ApiRequest::FetchLibraryData).ok();
