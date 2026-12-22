@@ -7,7 +7,7 @@ use config::Config;
 use data::api_client::{ALL_BROWSERS, BrowserEngine};
 use data::app::PopupState::SelectBrowser;
 use data::app::{
-    AppPage, CreatePlaylistFocus, FocusArea, PlayListPrivacy, PlayMode, PlayerStatus, PopupState,
+    AppPage, CreatePlaylistFocus, FocusArea, PlayMode, PlayerStatus, PopupState, PrivacyType,
     SearchSongSource,
 };
 use data::theme::Theme;
@@ -1359,7 +1359,7 @@ fn render_privacy_selector(
     frame: &mut Frame,
     area: Rect,
     theme: &Theme,
-    privacy: &PlayListPrivacy,
+    privacy: &PrivacyType,
     is_focused: bool,
 ) {
     let border_style = if is_focused {
@@ -1370,9 +1370,9 @@ fn render_privacy_selector(
 
     let items = ["Private", "Public", "Unlisted"];
     let choices = [
-        PlayListPrivacy::Private,
-        PlayListPrivacy::Public,
-        PlayListPrivacy::Unlisted,
+        PrivacyType::Private,
+        PrivacyType::Public,
+        PrivacyType::Unlisted,
     ];
 
     let spans: Vec<Span> = items

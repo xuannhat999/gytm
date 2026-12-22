@@ -67,7 +67,7 @@ pub enum AppPage {
 }
 
 #[derive(Serialize, PartialEq, Copy, Clone)]
-pub enum PlayListPrivacy {
+pub enum PrivacyType {
     Private,
     Public,
     Unlisted,
@@ -83,7 +83,7 @@ pub enum PopupState {
     CreatePlaylist {
         title: String,
         description: String,
-        privacy: PlayListPrivacy,
+        privacy: PrivacyType,
         focused_field: CreatePlaylistFocus,
     },
     ApiCLient,

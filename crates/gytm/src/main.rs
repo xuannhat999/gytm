@@ -1,6 +1,6 @@
 use api::{
-    YTBus, YTDao,
-    protocol::{ApiCmd, ApiResponse},
+    YtmClient, YtmService,
+    protocol::{ApiRequest, ApiResponse},
 };
 use config::Config;
 use crossterm::{
@@ -55,12 +55,12 @@ async fn main() -> YResult<()> {
     let config = Config::load();
 
     // Setup API client
-    let (api_cmd_tx, api_cmd_rx) = mpsc::unbounded_channel::<ApiCmd>();
+    let (api_cmd_tx, api_cmd_rx) = mpsc::unbounded_channel::<ApiRequest>();
     let (api_res_tx, mut api_res_rx) = mpsc::unbounded_channel::<ApiResponse>();
     let mut app = App::new(player_state, client_state, queue_state, &config, api_cmd_tx);
 
     println!("󱘖 Connecting to YouTube Music...");
-    let dao = match YTDao::new(&app.client_state).await {
+    let dao = match YtmClient::new(&app.client_state).await {
         Ok(d) => d,
         Err(e) => {
             log_to_file(&e);
@@ -69,10 +69,10 @@ async fn main() -> YResult<()> {
     };
     let is_logged_out = dao.sapisid.is_none();
 
-    let bus = YTBus::new(dao);
+    let bus = YtmService::new(dao);
     spawn_api_worker(api_cmd_rx, api_res_tx, bus);
     if !is_logged_out {
-        app.api_cmd_tx.send(ApiCmd::FetchLibraryData).ok();
+        app.api_cmd_tx.send(ApiRequest::FetchLibraryData).ok();
         app.api_loading_kind = Some(api::protocol::ApiLoadingKind::FetchLibraryData);
     }
     // Setup MPV player

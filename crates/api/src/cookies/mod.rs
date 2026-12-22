@@ -3,7 +3,7 @@ use error::{YError, YResult, log_to_file};
 use reqwest::cookie::Jar;
 use std::path::{Path, PathBuf};
 
-use crate::client::{
+use crate::cookies::{
     chromium::{
         build_jar_sapisid_from_chromium_cookies, filter_exp_chromium_cookies,
         get_chromium_profiles_from_root, read_chromium_cookies,

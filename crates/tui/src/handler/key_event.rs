@@ -5,8 +5,8 @@ use crate::{
     notification::NotifyType,
 };
 use api::{
-    client::{self, gecko::get_gecko_containers_from_profile, get_profiles_from_browser},
-    protocol::{ApiCmd, ApiLoadingKind},
+    cookies::{self, gecko::get_gecko_containers_from_profile, get_profiles_from_browser},
+    protocol::{ApiLoadingKind, ApiRequest},
 };
 use config::Config;
 use crossterm::event::{KeyCode, KeyEvent};
@@ -15,7 +15,7 @@ use data::{
     app::{
         AppPage, CreatePlaylistFocus,
         FocusArea::{self},
-        PlayListPrivacy, PlayMode, PopupState, SearchSongSource,
+        PlayMode, PopupState, PrivacyType, SearchSongSource,
     },
     mpv::MpvCommand,
 };
@@ -107,7 +107,7 @@ pub fn handle_key_events(key_event: KeyEvent, app: &mut App, player: &mut Player
                         KeyCode::Enter => {
                             app.is_insert = false;
                             app.api_cmd_tx
-                                .send(ApiCmd::Search(app.search_query.clone()))
+                                .send(ApiRequest::Search(app.search_query.clone()))
                                 .ok();
                             app.api_loading_kind = Some(ApiLoadingKind::Search);
                             app.focus_area = FocusArea::SearchSongs;
@@ -318,10 +318,12 @@ fn handle_songs_key(key_event: KeyEvent, app: &mut App, player: &mut Player) {
                     if let Some(i) = app.songs_tablestate.selected() {
                         if let Some(song) = app.songs.get(i) {
                             if list.playlist_id == "LM" {
-                                app.api_cmd_tx.send(ApiCmd::UnlikeSong(song.clone())).ok()
+                                app.api_cmd_tx
+                                    .send(ApiRequest::UnlikeSong(song.clone()))
+                                    .ok()
                             } else {
                                 app.api_cmd_tx
-                                    .send(ApiCmd::UnsaveSong {
+                                    .send(ApiRequest::UnsaveSong {
                                         song: song.clone(),
                                         playlist_id: list.playlist_id.clone(),
                                     })
@@ -393,10 +395,10 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             if let Some(playlist) = app.playlists.get(*idx) {
                                 let playlist_id = &playlist.playlist_id;
                                 if playlist_id == "LM" {
-                                    app.api_cmd_tx.send(ApiCmd::LikeSong(song.clone())).ok();
+                                    app.api_cmd_tx.send(ApiRequest::LikeSong(song.clone())).ok();
                                 } else {
                                     app.api_cmd_tx
-                                        .send(ApiCmd::SaveSong {
+                                        .send(ApiRequest::SaveSong {
                                             song: song.clone(),
                                             playlist_id: playlist_id.clone(),
                                         })
@@ -425,7 +427,7 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                         .notify(NotifyType::Error, String::from("Title must not be empty"));
                 } else {
                     app.api_cmd_tx
-                        .send(ApiCmd::CreatePlaylist {
+                        .send(ApiRequest::CreatePlaylist {
                             title: title.clone(),
                             description: description.clone(),
                             privacy: *privacy,
@@ -445,18 +447,18 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                 if *focused_field == CreatePlaylistFocus::Privacy =>
             {
                 *privacy = match *privacy {
-                    PlayListPrivacy::Public => PlayListPrivacy::Private,
-                    PlayListPrivacy::Unlisted => PlayListPrivacy::Public,
-                    PlayListPrivacy::Private => PlayListPrivacy::Unlisted,
+                    PrivacyType::Public => PrivacyType::Private,
+                    PrivacyType::Unlisted => PrivacyType::Public,
+                    PrivacyType::Private => PrivacyType::Unlisted,
                 };
             }
             KeyCode::Right | KeyCode::Char('l')
                 if *focused_field == CreatePlaylistFocus::Privacy =>
             {
                 *privacy = match *privacy {
-                    PlayListPrivacy::Public => PlayListPrivacy::Unlisted,
-                    PlayListPrivacy::Unlisted => PlayListPrivacy::Private,
-                    PlayListPrivacy::Private => PlayListPrivacy::Public,
+                    PrivacyType::Public => PrivacyType::Unlisted,
+                    PrivacyType::Unlisted => PrivacyType::Private,
+                    PrivacyType::Private => PrivacyType::Public,
                 };
             }
             KeyCode::Char(c) if *focused_field != CreatePlaylistFocus::Privacy => {
@@ -486,7 +488,7 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                 KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
                     if let Some(index) = browsers_liststate.selected() {
                         let browser = &ALL_BROWSERS[index];
-                        match client::get_profiles_from_browser(browser) {
+                        match cookies::get_profiles_from_browser(browser) {
                             Ok(profiles) => {
                                 let mut profiles_liststate = ListState::default();
                                 if !profiles.is_empty() {
@@ -545,7 +547,9 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                                     account: None,
                                 };
                                 app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                                app.api_cmd_tx.send(ApiCmd::FetchAccountsList(client)).ok();
+                                app.api_cmd_tx
+                                    .send(ApiRequest::FetchAccountsList(client))
+                                    .ok();
                             }
                         }
                     }
@@ -573,7 +577,7 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
             match key_event.code {
                 KeyCode::Esc => app.popup_state = PopupState::ApiCLient,
                 KeyCode::Char('h') | KeyCode::Left => {
-                    match client::get_profiles_from_browser(browser) {
+                    match cookies::get_profiles_from_browser(browser) {
                         Ok(profiles) => {
                             let mut profiles_liststate = ListState::default();
                             if !profiles.is_empty() {
@@ -600,7 +604,9 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             account: None,
                         };
                         app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                        app.api_cmd_tx.send(ApiCmd::FetchAccountsList(client)).ok();
+                        app.api_cmd_tx
+                            .send(ApiRequest::FetchAccountsList(client))
+                            .ok();
                     }
                 }
                 _ => {}
@@ -619,11 +625,11 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
             }
             match key_event.code {
                 KeyCode::Esc => {
-                    app.api_cmd_tx.send(ApiCmd::DiscardPendingClient).ok();
+                    app.api_cmd_tx.send(ApiRequest::DiscardPendingClient).ok();
                     app.popup_state = PopupState::ApiCLient;
                 }
                 KeyCode::Char('h') | KeyCode::Left => {
-                    app.api_cmd_tx.send(ApiCmd::DiscardPendingClient).ok();
+                    app.api_cmd_tx.send(ApiRequest::DiscardPendingClient).ok();
                     if container.is_some() {
                         match get_gecko_containers_from_profile(&profile.path) {
                             Ok(containers) => {
@@ -670,7 +676,9 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             gecko_container: container.clone(),
                             account: Some(selected_acc.clone()),
                         };
-                        app.api_cmd_tx.send(ApiCmd::SetClient(client_state)).ok();
+                        app.api_cmd_tx
+                            .send(ApiRequest::SetClient(client_state))
+                            .ok();
                         app.api_loading_kind = Some(ApiLoadingKind::ReloadClient);
                         if !matches!(app.popup_state, PopupState::None) {
                             app.popup_state = PopupState::ApiCLient;
@@ -733,7 +741,9 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                         account: None,
                     };
                     app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                    app.api_cmd_tx.send(ApiCmd::FetchAccountsList(client)).ok();
+                    app.api_cmd_tx
+                        .send(ApiRequest::FetchAccountsList(client))
+                        .ok();
                 }
                 Err(_) => {
                     app.popup_state = PopupState::ApiCLient;
@@ -742,7 +752,7 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
             KeyCode::Char('r') => {
                 if app.client_state.get_validated_fields().is_ok() {
                     app.api_cmd_tx
-                        .send(ApiCmd::ReloadApiClient(app.client_state.clone()))
+                        .send(ApiRequest::ReloadApiClient(app.client_state.clone()))
                         .ok();
                     app.api_loading_kind = Some(ApiLoadingKind::ReloadClient);
                 } else {
@@ -753,7 +763,7 @@ fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                 }
             }
             KeyCode::Char('g') => {
-                app.api_cmd_tx.send(ApiCmd::ToggleGuest()).ok();
+                app.api_cmd_tx.send(ApiRequest::ToggleGuest()).ok();
                 app.client_state = ClientState::default();
                 app.client_state.save().ok();
                 app.albums.clear();
@@ -815,7 +825,7 @@ fn handle_seach_songs_key(app: &mut App, player: &Player, key_code: KeyCode) {
         KeyCode::Enter => {
             if let Some(song) = app.selected_search_song() {
                 app.api_cmd_tx
-                    .send(ApiCmd::GetRelatedSongsToPlay(song.clone()))
+                    .send(ApiRequest::GetRelatedSongsToPlay(song.clone()))
                     .ok();
                 app.api_loading_kind = Some(ApiLoadingKind::GetSongsToPlay);
                 app.focus_area = FocusArea::Queue;
@@ -847,7 +857,7 @@ fn handle_playlists_key(app: &mut App, key_code: KeyCode) {
             app.popup_state = PopupState::CreatePlaylist {
                 title: String::new(),
                 description: String::new(),
-                privacy: PlayListPrivacy::Private,
+                privacy: PrivacyType::Private,
                 focused_field: CreatePlaylistFocus::Title,
             };
         }
@@ -861,11 +871,11 @@ fn toggle_save_search_album(app: &mut App) {
             if !selected.is_saved {
                 selected.is_saved = true;
                 app.api_cmd_tx
-                    .send(ApiCmd::SaveAlbum(selected.clone()))
+                    .send(ApiRequest::SaveAlbum(selected.clone()))
                     .ok();
             } else {
                 app.api_cmd_tx
-                    .send(ApiCmd::UnsaveAlbum(selected.clone()))
+                    .send(ApiRequest::UnsaveAlbum(selected.clone()))
                     .ok();
                 selected.is_saved = false;
                 if let Some(idx) = app
@@ -886,7 +896,9 @@ fn toggle_save_search_album(app: &mut App) {
 fn unsave_album(app: &mut App) {
     if let Some(i) = app.albums_tablestate.selected() {
         if let Some(album) = app.albums.get(i) {
-            app.api_cmd_tx.send(ApiCmd::UnsaveAlbum(album.clone())).ok();
+            app.api_cmd_tx
+                .send(ApiRequest::UnsaveAlbum(album.clone()))
+                .ok();
             if let Some(pos) = app
                 .search_albums
                 .iter()
@@ -913,11 +925,11 @@ fn unsave_playlist(app: &mut App) {
             } else {
                 if playlist.is_custom {
                     app.api_cmd_tx
-                        .send(ApiCmd::UnsaveCusPlaylist(playlist.clone()))
+                        .send(ApiRequest::UnsaveCusPlaylist(playlist.clone()))
                         .ok();
                 } else {
                     app.api_cmd_tx
-                        .send(ApiCmd::UnsaveAlbum(playlist.clone()))
+                        .send(ApiRequest::UnsaveAlbum(playlist.clone()))
                         .ok();
                 };
                 app.playlists.remove(i);
@@ -947,7 +959,7 @@ fn view_list_content(app: &mut App, focus_area: FocusArea) {
     };
     if let Some(list) = list {
         app.api_cmd_tx
-            .send(ApiCmd::GetSongsToView(list.clone()))
+            .send(ApiRequest::GetSongsToView(list.clone()))
             .ok();
         app.viewing_list = Some(list.clone());
         app.focus_area = FocusArea::Songs;
@@ -973,7 +985,7 @@ fn play_list(app: &mut App, focus_area: FocusArea) {
     };
     if let Some(list) = list {
         app.api_cmd_tx
-            .send(ApiCmd::GetSongsToPlay(list.clone()))
+            .send(ApiRequest::GetSongsToPlay(list.clone()))
             .ok();
         app.api_loading_kind = Some(ApiLoadingKind::GetSongsToPlay);
         app.focus_area = FocusArea::Queue;

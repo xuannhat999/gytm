@@ -1,6 +1,6 @@
 use super::{append_song_to_queue, load_list};
 use crate::{app::App, notification::NotifyType};
-use api::protocol::{ApiCmd, ApiLoadingKind, ApiResponse};
+use api::protocol::{ApiLoadingKind, ApiRequest, ApiResponse};
 use data::app::PopupState;
 use error::{YError, log_to_file};
 use player::Player;
@@ -288,7 +288,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &Player
                 );
                 app.client_state = client_state;
                 app.client_state.save().ok();
-                app.api_cmd_tx.send(ApiCmd::FetchLibraryData).ok();
+                app.api_cmd_tx.send(ApiRequest::FetchLibraryData).ok();
                 app.api_loading_kind = Some(ApiLoadingKind::FetchLibraryData);
                 skip_clear = true;
             }

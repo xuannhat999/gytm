@@ -1,6 +1,6 @@
 use data::{
     api_client::SearchType,
-    app::{PlayListPrivacy, Song},
+    app::{PrivacyType, Song},
 };
 use error::{YError, YResult};
 use reqwest::{
@@ -12,28 +12,28 @@ use state::client_state::ClientState;
 use std::sync::Arc;
 
 use crate::{
-    USER_AGENT, YTM_URL, client,
-    request::{
-        ActionsContent, BrowseIdRequest, CreatePlaylistRequest, EmptyRequest,
-        GetContinuationRequest, GetRelatedSongsRequest, PlaylistIdRequest, QueryWithParamsRequest,
-        RequestClient, RequestContext, SaveAlbumRequest, SaveUnsaveListRequest, TargetContent,
-        TargetRequest, VideoIdRequest,
+    USER_AGENT, YTM_URL, cookies,
+    payloads::{
+        ActionsContent, BrowseIdPayload, ClientInfo, ClientPayload, ContextPayload,
+        CreatePlaylistPayload, GetContinuationPayload, GetRelatedSongsPayload, PlaylistIdPayload,
+        QueryWithParamsPayload, SaveAlbumPayload, SaveOrUnsaveListPayload, TargetContent,
+        TargetPayload, VideoIdPayload,
     },
 };
 
-pub struct YTDao {
-    pub http: Client,
+pub struct YtmClient {
+    pub http_client: Client,
     pub sapisid: Option<String>,
     pub innertube_api_key: String,
     pub client_version: String,
     pub auth_user: usize,
 }
 
-impl YTDao {
+impl YtmClient {
     pub async fn default() -> YResult<Self> {
         let (http, innertube_api_key, client_version) = build_client_fields(Jar::default()).await?;
         Ok(Self {
-            http,
+            http_client: http,
             sapisid: None,
             innertube_api_key,
             client_version,
@@ -43,7 +43,7 @@ impl YTDao {
 
     pub async fn reload(&mut self, jar: Jar, sapisid: String, auth_user: usize) -> YResult<()> {
         let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
-        self.http = http;
+        self.http_client = http;
         self.sapisid = Some(sapisid);
         self.innertube_api_key = innertube_api_key;
         self.client_version = client_version;
@@ -55,11 +55,11 @@ impl YTDao {
         if let Ok((browser, profile, gecko_container, account)) =
             client_state.get_validated_fields()
         {
-            if let Ok((jar, sapisid)) = client::load_cookies(browser, profile, gecko_container) {
+            if let Ok((jar, sapisid)) = cookies::load_cookies(browser, profile, gecko_container) {
                 let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
 
                 return Ok(Self {
-                    http,
+                    http_client: http,
                     sapisid: Some(sapisid),
                     innertube_api_key,
                     client_version,
@@ -109,9 +109,9 @@ impl YTDao {
         )
     }
 
-    fn get_context(&self) -> RequestContext<'_> {
-        RequestContext {
-            client: RequestClient {
+    fn get_context(&self) -> ClientPayload<'_> {
+        ClientPayload {
+            client: ClientInfo {
                 client_name: "WEB_REMIX",
                 client_version: &self.client_version,
             },
@@ -121,12 +121,12 @@ impl YTDao {
     pub async fn get_library_playlists(&self) -> YResult<String> {
         let url = self.api_url("browse");
 
-        let body = BrowseIdRequest {
+        let body = BrowseIdPayload {
             context: self.get_context(),
             browse_id: "FEmusic_library_landing",
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -139,11 +139,11 @@ impl YTDao {
 
     pub async fn get_account_email_from_idx(&self, user_auth: usize) -> YResult<String> {
         let url = self.api_url("account/accounts_list");
-        let body = EmptyRequest {
+        let body = ContextPayload {
             context: self.get_context(),
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(user_auth))
             .json(&body)
@@ -156,12 +156,12 @@ impl YTDao {
 
     pub async fn get_continuation(&self, token: &str) -> YResult<String> {
         let url = self.api_url("browse");
-        let body = GetContinuationRequest {
+        let body = GetContinuationPayload {
             context: self.get_context(),
             continuation: token,
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -174,12 +174,12 @@ impl YTDao {
     }
     pub async fn get_songs_from_browse_id(&self, browse_id: &str) -> YResult<String> {
         let url = self.api_url("browse");
-        let body = BrowseIdRequest {
+        let body = BrowseIdPayload {
             context: self.get_context(),
             browse_id,
         };
         let text = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -198,13 +198,13 @@ impl YTDao {
         let params = search_type.get_param();
         let url = self.api_url("search");
 
-        let body = QueryWithParamsRequest {
+        let body = QueryWithParamsPayload {
             context: self.get_context(),
             query,
             params,
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -217,12 +217,12 @@ impl YTDao {
 
     pub async fn get_params(&self, video_id: &str) -> YResult<String> {
         let url = self.api_url("next");
-        let body = VideoIdRequest {
+        let body = VideoIdPayload {
             context: self.get_context(),
             video_id,
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -237,22 +237,22 @@ impl YTDao {
         &self,
         title: &str,
         desc: &str,
-        privacy: PlayListPrivacy,
+        privacy: PrivacyType,
     ) -> YResult<String> {
         let url = self.api_url("playlist/create");
-        let body = CreatePlaylistRequest {
+        let body = CreatePlaylistPayload {
             context: self.get_context(),
             title,
             params: "KAA%3D",
             description: if desc.is_empty() { None } else { Some(desc) },
-            privacy_status: if privacy == PlayListPrivacy::Private {
+            privacy_status: if privacy == PrivacyType::Private {
                 None
             } else {
                 Some(privacy)
             },
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -265,14 +265,14 @@ impl YTDao {
 
     pub async fn get_related_songs(&self, playlist_id: &str, params: &str) -> YResult<String> {
         let url = self.api_url("next");
-        let body = GetRelatedSongsRequest {
+        let body = GetRelatedSongsPayload {
             context: self.get_context(),
             playlist_id,
             params,
             tuner_setting_value: "AUTOMIX_SETTING_NORMAL",
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -285,7 +285,7 @@ impl YTDao {
 
     pub async fn save_album(&self, playlist_id: &str) -> YResult<()> {
         let url = self.api_url("like/like");
-        let body = SaveAlbumRequest {
+        let body = SaveAlbumPayload {
             context: self.get_context(),
             target: TargetContent {
                 playlist_id: Some(playlist_id),
@@ -295,7 +295,7 @@ impl YTDao {
         };
 
         let status = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -313,12 +313,12 @@ impl YTDao {
     pub async fn unsave_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
         let url = self.api_url("playlist/delete");
 
-        let body = PlaylistIdRequest {
+        let body = PlaylistIdPayload {
             context: self.get_context(),
             playlist_id,
         };
         let status = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -335,7 +335,7 @@ impl YTDao {
 
     pub async fn unsave_album(&self, playlist_id: &str) -> YResult<()> {
         let url = self.api_url("like/removelike");
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 playlist_id: Some(playlist_id),
@@ -344,7 +344,7 @@ impl YTDao {
         };
 
         let status = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -369,13 +369,13 @@ impl YTDao {
             removed_video_id: None,
             set_video_id: None,
         }];
-        let body = SaveUnsaveListRequest {
+        let body = SaveOrUnsaveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -406,13 +406,13 @@ impl YTDao {
             set_video_id: Some(set_video_id),
         }];
 
-        let body = SaveUnsaveListRequest {
+        let body = SaveOrUnsaveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -434,7 +434,7 @@ impl YTDao {
     pub async fn unlike_song(&self, song: &Song) -> YResult<()> {
         let video_id = &song.video_id;
         let url = self.api_url("like/removelike");
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 video_id: Some(video_id),
@@ -442,7 +442,7 @@ impl YTDao {
             },
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
@@ -461,7 +461,7 @@ impl YTDao {
         let video_id = &song.video_id;
         let url = self.api_url("like/like");
 
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 video_id: Some(video_id),
@@ -469,7 +469,7 @@ impl YTDao {
             },
         };
         let response = self
-            .http
+            .http_client
             .post(&url)
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
