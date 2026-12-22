@@ -1,39 +1,41 @@
+use crate::client::payloads::{
+    ActionsContent, BrowseIdPayload, ClientInfo, ClientPayload, ContextPayload,
+    CreatePlaylistPayload, GetContinuationPayload, GetRelatedSongsPayload, PlaylistIdPayload,
+    QueryWithParamsPayload, SaveAlbumPayload, SaveOrUnsaveListPayload, TargetContent,
+    TargetPayload, VideoIdPayload,
+};
+use crate::{USER_AGENT, YTM_URL, cookies};
 use data::{
     api_client::SearchType,
-    app::{PlayListPrivacy, Song},
+    app::{PrivacyType, Song},
 };
 use error::{YError, YResult};
 use reqwest::{
-    Client,
+    Client, RequestBuilder,
     cookie::Jar,
     header::{HeaderMap, HeaderValue},
 };
 use state::client_state::ClientState;
 use std::sync::Arc;
 
-use crate::{
-    USER_AGENT, YTM_URL, client,
-    request::{
-        ActionsContent, BrowseIdRequest, CreatePlaylistRequest, EmptyRequest,
-        GetContinuationRequest, GetRelatedSongsRequest, PlaylistIdRequest, QueryWithParamsRequest,
-        RequestClient, RequestContext, SaveAlbumRequest, SaveUnsaveListRequest, TargetContent,
-        TargetRequest, VideoIdRequest,
-    },
-};
-
-pub struct YTDao {
-    pub http: Client,
+macro_rules! ytm_endpoint {
+    ($path:expr) => {
+        concat!("https://music.youtube.com/youtubei/v1/", $path)
+    };
+}
+pub struct YtmClient {
+    pub http_client: Client,
     pub sapisid: Option<String>,
     pub innertube_api_key: String,
     pub client_version: String,
     pub auth_user: usize,
 }
 
-impl YTDao {
+impl YtmClient {
     pub async fn default() -> YResult<Self> {
         let (http, innertube_api_key, client_version) = build_client_fields(Jar::default()).await?;
         Ok(Self {
-            http,
+            http_client: http,
             sapisid: None,
             innertube_api_key,
             client_version,
@@ -43,7 +45,7 @@ impl YTDao {
 
     pub async fn reload(&mut self, jar: Jar, sapisid: String, auth_user: usize) -> YResult<()> {
         let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
-        self.http = http;
+        self.http_client = http;
         self.sapisid = Some(sapisid);
         self.innertube_api_key = innertube_api_key;
         self.client_version = client_version;
@@ -55,11 +57,11 @@ impl YTDao {
         if let Ok((browser, profile, gecko_container, account)) =
             client_state.get_validated_fields()
         {
-            if let Ok((jar, sapisid)) = client::load_cookies(browser, profile, gecko_container) {
+            if let Ok((jar, sapisid)) = cookies::load_cookies(browser, profile, gecko_container) {
                 let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
 
                 return Ok(Self {
-                    http,
+                    http_client: http,
                     sapisid: Some(sapisid),
                     innertube_api_key,
                     client_version,
@@ -102,32 +104,29 @@ impl YTDao {
         }
         headers
     }
-    fn api_url(&self, endpoint: &str) -> String {
-        format!(
-            "{}/youtubei/v1/{}?key={}&alt=json",
-            YTM_URL, endpoint, self.innertube_api_key
-        )
-    }
 
-    fn get_context(&self) -> RequestContext<'_> {
-        RequestContext {
-            client: RequestClient {
+    fn get_context(&self) -> ClientPayload<'_> {
+        ClientPayload {
+            client: ClientInfo {
                 client_name: "WEB_REMIX",
                 client_version: &self.client_version,
             },
         }
     }
 
-    pub async fn get_library_playlists(&self) -> YResult<String> {
-        let url = self.api_url("browse");
+    fn post(&self, endpoint: &str) -> RequestBuilder {
+        self.http_client
+            .post(endpoint)
+            .query(&[("key", self.innertube_api_key.as_str()), ("alt", "json")])
+    }
 
-        let body = BrowseIdRequest {
+    pub async fn get_library_playlists(&self) -> YResult<String> {
+        let body = BrowseIdPayload {
             context: self.get_context(),
             browse_id: "FEmusic_library_landing",
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("browse"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -138,13 +137,11 @@ impl YTDao {
     }
 
     pub async fn get_account_email_from_idx(&self, user_auth: usize) -> YResult<String> {
-        let url = self.api_url("account/accounts_list");
-        let body = EmptyRequest {
+        let body = ContextPayload {
             context: self.get_context(),
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("account/accounts_list"))
             .headers(self.get_api_headers(user_auth))
             .json(&body)
             .send()
@@ -155,14 +152,12 @@ impl YTDao {
     }
 
     pub async fn get_continuation(&self, token: &str) -> YResult<String> {
-        let url = self.api_url("browse");
-        let body = GetContinuationRequest {
+        let body = GetContinuationPayload {
             context: self.get_context(),
             continuation: token,
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("browse"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -173,14 +168,12 @@ impl YTDao {
         Ok(response)
     }
     pub async fn get_songs_from_browse_id(&self, browse_id: &str) -> YResult<String> {
-        let url = self.api_url("browse");
-        let body = BrowseIdRequest {
+        let body = BrowseIdPayload {
             context: self.get_context(),
             browse_id,
         };
         let text = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("browse"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -196,16 +189,14 @@ impl YTDao {
         search_type: SearchType,
     ) -> YResult<String> {
         let params = search_type.get_param();
-        let url = self.api_url("search");
 
-        let body = QueryWithParamsRequest {
+        let body = QueryWithParamsPayload {
             context: self.get_context(),
             query,
             params,
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("search"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -216,14 +207,12 @@ impl YTDao {
     }
 
     pub async fn get_params(&self, video_id: &str) -> YResult<String> {
-        let url = self.api_url("next");
-        let body = VideoIdRequest {
+        let body = VideoIdPayload {
             context: self.get_context(),
             video_id,
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("next"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -237,23 +226,21 @@ impl YTDao {
         &self,
         title: &str,
         desc: &str,
-        privacy: PlayListPrivacy,
+        privacy: PrivacyType,
     ) -> YResult<String> {
-        let url = self.api_url("playlist/create");
-        let body = CreatePlaylistRequest {
+        let body = CreatePlaylistPayload {
             context: self.get_context(),
             title,
             params: "KAA%3D",
             description: if desc.is_empty() { None } else { Some(desc) },
-            privacy_status: if privacy == PlayListPrivacy::Private {
+            privacy_status: if privacy == PrivacyType::Private {
                 None
             } else {
                 Some(privacy)
             },
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("playlist/create"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -264,16 +251,14 @@ impl YTDao {
     }
 
     pub async fn get_related_songs(&self, playlist_id: &str, params: &str) -> YResult<String> {
-        let url = self.api_url("next");
-        let body = GetRelatedSongsRequest {
+        let body = GetRelatedSongsPayload {
             context: self.get_context(),
             playlist_id,
             params,
             tuner_setting_value: "AUTOMIX_SETTING_NORMAL",
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("next"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
@@ -284,8 +269,7 @@ impl YTDao {
     }
 
     pub async fn save_album(&self, playlist_id: &str) -> YResult<()> {
-        let url = self.api_url("like/like");
-        let body = SaveAlbumRequest {
+        let body = SaveAlbumPayload {
             context: self.get_context(),
             target: TargetContent {
                 playlist_id: Some(playlist_id),
@@ -294,48 +278,35 @@ impl YTDao {
             status: "LIKE",
         };
 
-        let status = self
-            .http
-            .post(&url)
+        let response = self
+            .post(ytm_endpoint!("like/like"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
-            .await?
-            .status()
-            .is_success();
-        if status {
-            Ok(())
-        } else {
-            Err(YError::BadStatus(String::from("Save album")))
-        }
+            .await?;
+
+        response.error_for_status()?;
+        Ok(())
     }
 
     pub async fn unsave_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
-        let url = self.api_url("playlist/delete");
-
-        let body = PlaylistIdRequest {
+        let body = PlaylistIdPayload {
             context: self.get_context(),
             playlist_id,
         };
-        let status = self
-            .http
-            .post(&url)
+        let response = self
+            .post(ytm_endpoint!("playlist/delete"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
-            .await?
-            .status()
-            .is_success();
-        if status {
-            Ok(())
-        } else {
-            Err(YError::BadStatus(String::from("Unsave custom playlist")))
-        }
+            .await?;
+
+        response.error_for_status()?;
+        Ok(())
     }
 
     pub async fn unsave_album(&self, playlist_id: &str) -> YResult<()> {
-        let url = self.api_url("like/removelike");
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 playlist_id: Some(playlist_id),
@@ -343,24 +314,18 @@ impl YTDao {
             },
         };
 
-        let status = self
-            .http
-            .post(&url)
+        let response = self
+            .post(ytm_endpoint!("like/removelike"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
-            .await?
-            .status()
-            .is_success();
-        if status {
-            Ok(())
-        } else {
-            Err(YError::BadStatus(String::from("Unsave album")))
-        }
+            .await?;
+
+        response.error_for_status()?;
+        Ok(())
     }
 
     pub async fn save_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
-        let url = self.api_url("browse/edit_playlist");
         let video_id = &song.video_id;
         let actions = vec![ActionsContent {
             action: "ACTION_ADD_VIDEO",
@@ -369,35 +334,29 @@ impl YTDao {
             removed_video_id: None,
             set_video_id: None,
         }];
-        let body = SaveUnsaveListRequest {
+        let body = SaveOrUnsaveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("browse/edit_playlist"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
-            .await?;
-        let status = response.status();
-        if !status.is_success() {
-            Err(YError::BadStatus(String::from("Save song to playlist")))
+            .await?
+            .error_for_status()?;
+        let text = response.text().await?;
+        if text.contains("STATUS_SUCCEEDED") {
+            Ok(())
         } else {
-            let text = response.text().await?;
-            if text.contains("STATUS_SUCCEEDED") {
-                Ok(())
-            } else {
-                Err(YError::AlreadyInPlaylist)
-            }
+            Err(YError::EditPlaylist)
         }
     }
 
     pub async fn unsave_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
         let video_id = &song.video_id;
         let set_video_id = &song.set_video_id;
-        let url = self.api_url("browse/edit_playlist");
         let actions = vec![ActionsContent {
             action: "ACTION_REMOVE_VIDEO",
             added_video_id: None,
@@ -406,35 +365,30 @@ impl YTDao {
             set_video_id: Some(set_video_id),
         }];
 
-        let body = SaveUnsaveListRequest {
+        let body = SaveOrUnsaveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("browse/edit_playlist"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
-            .await?;
-        let status = response.status();
-        if !status.is_success() {
-            Err(YError::BadStatus(String::from("Unsave song to playlist")))
+            .await?
+            .error_for_status()?;
+        let text = response.text().await?;
+
+        if text.contains("STATUS_SUCCEEDED") {
+            Ok(())
         } else {
-            let text = response.text().await?;
-            if text.contains("STATUS_SUCCEEDED") {
-                Ok(())
-            } else {
-                Err(YError::AlreadyInPlaylist)
-            }
+            Err(YError::EditPlaylist)
         }
     }
 
     pub async fn unlike_song(&self, song: &Song) -> YResult<()> {
         let video_id = &song.video_id;
-        let url = self.api_url("like/removelike");
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 video_id: Some(video_id),
@@ -442,26 +396,20 @@ impl YTDao {
             },
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("like/removelike"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
             .await?;
 
-        let status = response.status();
-        if status.is_success() {
-            Ok(())
-        } else {
-            Err(YError::BadStatus(String::from("Unlike Song")))
-        }
+        response.error_for_status()?;
+        Ok(())
     }
 
     pub async fn like_song(&self, song: &Song) -> YResult<()> {
         let video_id = &song.video_id;
-        let url = self.api_url("like/like");
 
-        let body = TargetRequest {
+        let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
                 video_id: Some(video_id),
@@ -469,19 +417,14 @@ impl YTDao {
             },
         };
         let response = self
-            .http
-            .post(&url)
+            .post(ytm_endpoint!("like/like"))
             .headers(self.get_api_headers(self.auth_user))
             .json(&body)
             .send()
             .await?;
 
-        let status = response.status();
-        if status.is_success() {
-            Ok(())
-        } else {
-            Err(YError::BadStatus(String::from("Like Song")))
-        }
+        response.error_for_status()?;
+        Ok(())
     }
 }
 async fn build_client_fields(jar: Jar) -> YResult<(Client, String, String)> {
@@ -492,10 +435,10 @@ async fn build_client_fields(jar: Jar) -> YResult<(Client, String, String)> {
 
     let response_text = http.get(YTM_URL).send().await?.text().await?;
     let innertube_api_key = extract_between(&response_text, "INNERTUBE_API_KEY\":\"", "\"")
-        .ok_or_else(|| YError::InvalidCookie)?;
+        .ok_or_else(|| YError::InvalidResponse("Innertube API key".to_string()))?;
 
     let client_version = extract_between(&response_text, "INNERTUBE_CLIENT_VERSION\":\"", "\"")
-        .ok_or_else(|| YError::InvalidCookie)?;
+        .ok_or_else(|| YError::InvalidResponse("Innertube client version".to_string()))?;
     Ok((http, innertube_api_key, client_version))
 }
 

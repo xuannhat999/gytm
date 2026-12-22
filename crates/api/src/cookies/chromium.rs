@@ -5,9 +5,9 @@ use error::{YError, YResult};
 use reqwest::{Url, cookie::Jar};
 use rookie::enums::Cookie;
 
-use crate::{YTM_DOMAIN, YTM_URL, client};
+use crate::{YTM_DOMAIN, YTM_URL, cookies};
 
-use client::get_file_path_from_root_and_filename;
+use cookies::get_file_path_from_root_and_filename;
 
 pub(crate) fn get_chromium_profiles_from_root(root: &Path) -> YResult<Vec<BrowserProfile>> {
     let local_state_path = get_file_path_from_root_and_filename(root, "Local State");

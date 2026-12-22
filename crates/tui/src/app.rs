@@ -1,5 +1,5 @@
 use crate::notification::NotificationManager;
-use api::protocol::{ApiCmd, ApiLoadingKind};
+use api::protocol::{ApiLoadingKind, ApiRequest};
 use config::Config;
 use data::app::{AppPage, FocusArea, PlayerStatus, Playlist, PopupState, SearchSongSource, Song};
 use player::Player;
@@ -71,7 +71,7 @@ pub struct App {
     pub client_state: ClientState,
 
     // API WORKER
-    pub api_cmd_tx: mpsc::UnboundedSender<ApiCmd>,
+    pub api_cmd_tx: mpsc::UnboundedSender<ApiRequest>,
     pub api_loading_kind: Option<ApiLoadingKind>,
 }
 
@@ -81,7 +81,7 @@ impl App {
         client_state: ClientState,
         queue_state: QueueState,
         config: &Config,
-        api_cmd_tx: mpsc::UnboundedSender<ApiCmd>,
+        api_cmd_tx: mpsc::UnboundedSender<ApiRequest>,
     ) -> Self {
         Self {
             noti: NotificationManager::new(config),

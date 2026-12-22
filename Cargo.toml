@@ -19,6 +19,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "json",
   "cookies",
   "native-tls",
+  "query",
 ] }
 ratatui = "0.30"
 ratatui-notifications = "0.1.0"

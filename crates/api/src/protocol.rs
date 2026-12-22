@@ -1,15 +1,15 @@
 use data::{
     api_client::{Account, Browser, BrowserProfile, GeckoContainer},
-    app::{PlayListPrivacy, Playlist, Song},
+    app::{Playlist, PrivacyType, Song},
 };
 use error::YResult;
 use state::client_state::ClientState;
 
-pub enum ApiCmd {
+pub enum ApiRequest {
     CreatePlaylist {
         title: String,
         description: String,
-        privacy: PlayListPrivacy,
+        privacy: PrivacyType,
     },
     SaveSong {
         song: Song,

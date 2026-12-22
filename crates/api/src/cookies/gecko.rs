@@ -9,7 +9,7 @@ use ini::Ini;
 use reqwest::{Url, cookie::Jar};
 use rusqlite::Connection;
 
-use crate::{YTM_DOMAIN, YTM_URL, client::get_file_path_from_root_and_filename};
+use crate::{YTM_DOMAIN, YTM_URL, cookies::get_file_path_from_root_and_filename};
 
 pub fn get_gecko_containers_from_profile(profile_path: &Path) -> YResult<Vec<GeckoContainer>> {
     let file_path = get_file_path_from_root_and_filename(profile_path, "containers.json");

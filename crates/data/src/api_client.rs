@@ -15,6 +15,7 @@ impl SearchType {
         }
     }
 }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserEngine {
     Gecko,

@@ -1,6 +1,8 @@
 use data::app::{Playlist, Song};
 use error::{YError, YResult};
 
+use crate::client::helper::parse_duration_to_secs;
+
 pub fn parse_lists(data: &str) -> YResult<(Vec<Playlist>, Vec<Playlist>, Option<String>)> {
     let mut albums: Vec<Playlist> = Vec::new();
     let mut playlists: Vec<Playlist> = Vec::new();
@@ -152,7 +154,7 @@ pub fn parse_songs(data: &str) -> YResult<Vec<Song>> {
                 set_video_id: set_video_id.str().to_string(),
                 title: if title.str().is_empty() { "Unknown".to_string() } else { title.str().to_string() },
                 artist,
-                duration: duration.str().to_string(),
+                duration: parse_duration_to_secs(duration.str()),
             });
         }
         true
@@ -288,7 +290,7 @@ pub fn parse_search_songs(data: &str) -> YResult<Vec<Song>> {
                     set_video_id: set_video_id.str().to_string(),
                     title: if title_v.str().is_empty() { "Unknown".to_string() } else { title_v.str().to_string() },
                     artist,
-                    duration,
+                    duration: parse_duration_to_secs(&duration),
                 });
             }
             true
@@ -340,7 +342,7 @@ pub fn parse_related_songs(data: &str) -> YResult<Vec<Song>> {
                         title.str().to_string()
                     },
                     artist,
-                    duration: duration.str().to_string(),
+                    duration: parse_duration_to_secs(duration.str()),
                 });
             }
         }
