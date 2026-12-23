@@ -34,7 +34,7 @@ pub enum YError {
     InvalidHeader(#[from] InvalidHeaderValue),
 
     #[error("MPV Socket Error: {0}")]
-    MpvSocketError(String),
+    MpvSocketError(&'static str),
 
     #[error("Invalid Cookie")]
     InvalidCookie,
@@ -63,13 +63,13 @@ pub enum YError {
     #[error("Command Sender Error: {0}")]
     MpvCmdSenderError(#[from] tokio::sync::mpsc::error::SendError<MpvCommand>),
 
-    #[error("Update playlist error")]
-    EditPlaylist,
+    #[error("{0} rejected by YouTube Music")]
+    ApiActionFailed(&'static str),
 
     #[error("Invalid file content in: {0}")]
     InvalidFileContent(PathBuf),
 
-    #[error("Extract chromium cookie failed: {0}")]
+    #[error("Extract cookies by Rookie crate failed: {0}")]
     RookieError(String),
 }
 

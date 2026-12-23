@@ -18,7 +18,7 @@ use tokio::{
 
 #[derive(Default)]
 pub struct Player {
-    mpv_cmd_sender: Option<mpsc::UnboundedSender<MpvCommand>>,
+    tx_mpv_cmd: Option<mpsc::UnboundedSender<MpvCommand>>,
 }
 impl Player {
     pub fn spawn_mpv(&mut self) -> YResult<()> {
@@ -45,10 +45,14 @@ impl Player {
 
     pub fn shutdown(&mut self) {
         std::process::Command::new("pkill")
-            .args(["-f", "mpv.*input-ipc-server=/tmp/gytm-mpv-socket"])
+            .arg("-f")
+            .arg(format!(
+                "mpv.*input-ipc-server={}",
+                data::file_path::MPV_SOCKET
+            ))
             .output()
             .ok();
-        self.mpv_cmd_sender = None;
+        self.tx_mpv_cmd = None;
         fs::remove_file(data::file_path::MPV_SOCKET).ok();
     }
 
@@ -59,7 +63,7 @@ impl Player {
         tx_event: tokio::sync::mpsc::Sender<MpvEvent>,
     ) -> YResult<()> {
         let (tx, mut rx) = mpsc::unbounded_channel::<MpvCommand>();
-        self.mpv_cmd_sender = Some(tx);
+        self.tx_mpv_cmd = Some(tx);
         tokio::spawn(async move {
             let (raw_reader, mut writer) = tokio::io::split(stream);
             // PLAYLIST CHANGE
@@ -69,7 +73,7 @@ impl Player {
                 .is_err()
             {
                 log_to_file(YError::MpvSocketError(
-                    "Failed to send observe playlist command".to_string(),
+                    "Failed to send observe playlist command",
                 ));
                 return;
             }
@@ -80,7 +84,7 @@ impl Player {
                 .is_err()
             {
                 log_to_file(YError::MpvSocketError(
-                    "Failed to send observe volume command".to_string(),
+                    "Failed to send observe volume command",
                 ));
                 return;
             }
@@ -90,7 +94,7 @@ impl Player {
                 .is_err()
             {
                 log_to_file(YError::MpvSocketError(
-                    "Failed to send observe pause command".to_string(),
+                    "Failed to send observe pause command",
                 ));
                 return;
             }
@@ -103,8 +107,7 @@ impl Player {
                 tokio::select! {
                     // SEND TIME_POS CMD EVERY 1s
                     _ = tick.tick() => {
-                        let cmd = r#"{"command": ["get_property", "time-pos"]}"#.to_string() + "\n";
-                        if let Err(e) = writer.write_all(cmd.as_bytes()).await {
+                        if let Err(e) = writer.write_all(b"{\"command\": [\"get_property\", \"time-pos\"]}\n").await {
                             log_to_file(format!("Failed to send time-pos: {e}"));
                             break;
                         }
@@ -222,7 +225,7 @@ impl Player {
         }
         match stream {
             Some(s) => Ok(s),
-            None => Err(YError::MpvSocketError("Connect to mpv failed".to_string())),
+            None => Err(YError::MpvSocketError("Connect to mpv failed")),
         }
     }
     pub fn check_socket_exists() -> bool {
@@ -230,7 +233,7 @@ impl Player {
     }
 
     pub fn send_mpv_command(&self, command: MpvCommand) -> YResult<()> {
-        if let Some(ref tx) = self.mpv_cmd_sender {
+        if let Some(ref tx) = self.tx_mpv_cmd {
             tx.send(command)?;
         }
         Ok(())
