@@ -3,20 +3,20 @@ use api::{
     protocol::{ApiRequest, ApiResponse},
 };
 use config::Config;
-use crossterm::{
-    event::{self, Event},
-    execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
-};
+use crossterm::event::{Event, EventStream};
 use data::mpv::{MpvCommand, MpvEvent};
 use error::{YResult, log_to_file};
+use futures_util::StreamExt;
 use player::Player;
-use ratatui::{Terminal, backend::CrosstermBackend};
+use ratatui::DefaultTerminal;
 use state::{
     Persist, client_state::ClientState, player_state::PlayerState, queue_state::QueueState,
 };
-use std::{env, io, time::Duration};
-use tokio::sync::mpsc::{self};
+use std::{env, time::Duration};
+use tokio::{
+    sync::mpsc::{self},
+    time::MissedTickBehavior,
+};
 use tui::{
     app::App,
     handler,
@@ -55,9 +55,9 @@ async fn main() -> YResult<()> {
     let config = Config::load();
 
     // Setup API client
-    let (api_cmd_tx, api_cmd_rx) = mpsc::unbounded_channel::<ApiRequest>();
-    let (api_res_tx, mut api_res_rx) = mpsc::unbounded_channel::<ApiResponse>();
-    let mut app = App::new(player_state, client_state, queue_state, &config, api_cmd_tx);
+    let (tx_api_req, rx_api_req) = mpsc::unbounded_channel::<ApiRequest>();
+    let (tx_api_res, rx_api_res) = mpsc::unbounded_channel::<ApiResponse>();
+    let mut app = App::new(player_state, client_state, queue_state, &config, tx_api_req);
 
     println!("󱘖 Connecting to YouTube Music...");
     let ytm_client = match YtmClient::new(&app.client_state).await {
@@ -69,88 +69,87 @@ async fn main() -> YResult<()> {
     };
     let is_logged_out = ytm_client.sapisid.is_none();
 
-    let bus = YtmService::new(ytm_client);
-    spawn_api_worker(api_cmd_rx, api_res_tx, bus);
-    if !is_logged_out {
-        app.api_cmd_tx.send(ApiRequest::FetchLibraryData).ok();
-        app.api_loading_kind = Some(api::protocol::ApiLoadingKind::FetchLibraryData);
-    }
-    // Setup MPV player
-    let (tx_event, mut rx) = mpsc::channel::<MpvEvent>(32);
+    let ytm_service = YtmService::new(ytm_client);
+    spawn_api_worker(rx_api_req, tx_api_res, ytm_service);
+
+    let (tx_mpv, rx_mpv) = mpsc::channel::<MpvEvent>(32);
 
     if Player::check_socket_exists()
         && let Ok(stream) = player.connect_mpv().await
     {
-        player.observe_mpv(stream, tx_event).await?;
+        player.observe_mpv(stream, tx_mpv).await?;
     } else {
         QueueState::delete().ok();
         player.spawn_mpv()?;
         let stream = player.connect_mpv().await?;
-        player.observe_mpv(stream, tx_event).await?;
+        player.observe_mpv(stream, tx_mpv).await?;
         player.send_mpv_command(MpvCommand::SetVol(app.player_state.volume))?;
     }
 
-    // Setup terminal
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
     if is_logged_out {
         app.noti.notify(
             tui::notification::NotifyType::Error,
             "Running in guest mode. Library features are unavailable".to_string(),
         );
+    } else {
+        app.tx_api_req.send(ApiRequest::FetchLibraryData).ok();
+        app.api_loading_kind = Some(api::protocol::ApiLoadingKind::FetchLibraryData);
     }
 
-    let mut render = true;
-    let mut last_tick = std::time::Instant::now();
+    let mut terminal = ratatui::init();
+    let result = run(
+        &mut terminal,
+        &mut app,
+        &mut player,
+        &config,
+        rx_api_res,
+        rx_mpv,
+    )
+    .await;
+    ratatui::restore();
+    result
+}
+
+async fn run(
+    terminal: &mut DefaultTerminal,
+    app: &mut App,
+    player: &mut Player,
+    config: &Config,
+    mut rx_api_res: mpsc::UnboundedReceiver<ApiResponse>,
+    mut rx_mpv: mpsc::Receiver<MpvEvent>,
+) -> YResult<()> {
+    let mut events = EventStream::new();
+    let mut tick = tokio::time::interval(Duration::from_millis(50));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+
     let start_time = std::time::Instant::now();
-    loop {
-        let had_notification = app.noti.has_notification();
-        let elapsed = std::cmp::min(last_tick.elapsed(), Duration::from_millis(100));
+    let mut last_tick = start_time;
+
+    while !app.is_exit {
+        let elapsed = last_tick.elapsed().min(Duration::from_millis(100));
         last_tick = std::time::Instant::now();
         app.noti.tick(elapsed);
-        while let Ok(event) = rx.try_recv() {
-            handler::handle_mpv_event(&mut app, event);
-            render = true;
-        }
-        while let Ok(response) = api_res_rx.try_recv() {
-            handler::handle_api_response(&mut app, response, &player);
-            render = true;
-        }
-        if event::poll(Duration::from_millis(50))? {
-            match event::read()? {
-                Event::Key(key) => {
-                    handler::handle_key_events(key, &mut app, &mut player, &config);
-                    render = true;
-                }
-                Event::Resize(_, _) => {
-                    render = true;
-                }
-                _ => {}
-            }
-        }
-        if app.is_exit {
-            break;
-        }
 
-        if app.noti.has_notification() || had_notification {
-            render = true;
-        }
-        if app.api_loading_kind.is_some() {
-            render = true;
-        }
-        if render {
-            terminal.draw(|f| {
-                ui::render(&mut app, f, &config, start_time);
-                app.noti.render(f, f.area());
-            })?;
-            render = false;
+        terminal.draw(|f| {
+            ui::render(app, f, config, start_time);
+            app.noti.render(f, f.area());
+        })?;
+
+        let animating = app.noti.has_notification() || app.api_loading_kind.is_some();
+
+        tokio::select! {
+            event = events.next() => match event {
+                Some(Ok(Event::Key(key))) => {
+                    handler::handle_key_events(key, app, player, config);
+                }
+                Some(Ok(_)) => {}
+                Some(Err(e)) => return Err(e.into()),
+                None => break,
+            },
+            Some(event) = rx_mpv.recv() => handler::handle_mpv_event(app, event),
+            Some(res) = rx_api_res.recv() => handler::handle_api_response(app, res, player),
+            _ = tick.tick(), if animating => {}
         }
     }
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
     Ok(())
 }

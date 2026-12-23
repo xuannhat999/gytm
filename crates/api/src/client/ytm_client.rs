@@ -350,7 +350,7 @@ impl YtmClient {
         if text.contains("STATUS_SUCCEEDED") {
             Ok(())
         } else {
-            Err(YError::EditPlaylist)
+            Err(YError::ApiActionFailed("Save to playlist"))
         }
     }
 
@@ -382,7 +382,7 @@ impl YtmClient {
         if text.contains("STATUS_SUCCEEDED") {
             Ok(())
         } else {
-            Err(YError::EditPlaylist)
+            Err(YError::ApiActionFailed("Unsave to playlist"))
         }
     }
 

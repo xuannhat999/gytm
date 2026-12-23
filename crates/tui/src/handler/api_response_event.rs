@@ -42,11 +42,9 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &Player
                     }
                 }
             }
-            Err(YError::EditPlaylist) => {
-                app.noti.notify(
-                    NotifyType::Error,
-                    "Error from list editing request".to_string(),
-                );
+            Err(YError::ApiActionFailed(action)) => {
+                app.noti
+                    .notify(NotifyType::Error, format!("Failed to {}", action));
             }
             Err(e) => {
                 log_to_file(&e);
@@ -142,10 +140,8 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &Player
             }
             Err(e) => {
                 log_to_file(&e);
-                app.noti.notify(
-                    NotifyType::Error,
-                    format!("Failed to unsave '{}'\nError: {}", title, e),
-                );
+                app.noti
+                    .notify(NotifyType::Error, format!("Failed to unsave '{}'\n", title));
             }
         },
         ApiResponse::GetSongsToView { songs } => match songs {
@@ -290,7 +286,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &Player
                 );
                 app.client_state = client_state;
                 app.client_state.save().ok();
-                app.api_cmd_tx.send(ApiRequest::FetchLibraryData).ok();
+                app.tx_api_req.send(ApiRequest::FetchLibraryData).ok();
                 app.api_loading_kind = Some(ApiLoadingKind::FetchLibraryData);
                 skip_clear = true;
             }

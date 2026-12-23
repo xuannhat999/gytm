@@ -71,7 +71,7 @@ pub struct App {
     pub client_state: ClientState,
 
     // API WORKER
-    pub api_cmd_tx: mpsc::UnboundedSender<ApiRequest>,
+    pub tx_api_req: mpsc::UnboundedSender<ApiRequest>,
     pub api_loading_kind: Option<ApiLoadingKind>,
 }
 
@@ -81,7 +81,7 @@ impl App {
         client_state: ClientState,
         queue_state: QueueState,
         config: &Config,
-        api_cmd_tx: mpsc::UnboundedSender<ApiRequest>,
+        tx_api_req: mpsc::UnboundedSender<ApiRequest>,
     ) -> Self {
         Self {
             noti: NotificationManager::new(config),
@@ -144,7 +144,7 @@ impl App {
             player_state,
             client_state,
             // API WORKER
-            api_cmd_tx,
+            tx_api_req,
             api_loading_kind: None,
         }
     }
