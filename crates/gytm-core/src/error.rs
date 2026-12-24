@@ -11,7 +11,7 @@ use std::{
     },
 };
 use thiserror::Error;
-use time::{OffsetDateTime, format_description, format_description::BorrowedFormatItem};
+use time::{OffsetDateTime, format_description::BorrowedFormatItem, macros::format_description};
 
 #[derive(Debug, Error)]
 pub enum YError {
@@ -77,16 +77,10 @@ pub type YResult<T> = std::result::Result<T, YError>;
 
 const LOG_MAX_SIZE: u64 = 5 * 1024 * 1024;
 
-static LOG_FORMAT: OnceLock<Vec<BorrowedFormatItem<'static>>> = OnceLock::new();
+const LOG_FORMAT: &[BorrowedFormatItem<'static>] =
+    format_description!("[year]-[month]-[day] [hour]:[minute]:[second]");
 static LOG_FILE: OnceLock<Option<PathBuf>> = OnceLock::new();
 static LOG_SIZE: AtomicU64 = AtomicU64::new(0);
-
-fn log_format() -> &'static Vec<BorrowedFormatItem<'static>> {
-    LOG_FORMAT.get_or_init(|| {
-        format_description::parse("[year]-[month]-[day] [hour]:[minute]:[second]")
-            .expect("static log timestamp format")
-    })
-}
 
 fn log_file_path() -> Option<PathBuf> {
     LOG_FILE
@@ -109,7 +103,7 @@ pub fn log_to_file<T: Display>(message: T) {
     };
 
     let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
-    let datetime = now.format(log_format()).unwrap_or_default();
+    let datetime = now.format(LOG_FORMAT).unwrap_or_default();
     let line = format!("{} : {}\n", datetime, message);
 
     if LOG_SIZE.load(Ordering::Relaxed) >= LOG_MAX_SIZE {
