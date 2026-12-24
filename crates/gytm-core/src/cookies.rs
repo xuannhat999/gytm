@@ -46,15 +46,14 @@ pub fn load_cookies(
 ) -> YResult<(Jar, String)> {
     let result = (|| -> YResult<(Jar, String)> {
         let engine = browser.engine();
-        let db_path = get_db_path_from_profile_path(&profile.path, &engine).ok_or_else(|| {
-            crate::error::YError::InvalidPath("Selected browser's db file path".to_string())
-        })?;
+        let db_path = get_db_path_from_profile_path(&profile.path, &engine)
+            .ok_or_else(|| YError::InvalidPath(format!("{:?}'s db file", browser)))?;
         let res = match engine {
             BrowserEngine::Gecko => {
                 let cookies = read_gecko_cookies(
                     &db_path,
                     container
-                        .ok_or(YError::MissApiClientContext("Container".to_string()))?
+                        .ok_or(YError::MissApiClientContext("Gecko container".to_string()))?
                         .id,
                 )?;
                 let exp_filtered_cookies = filter_exp_gecko_cookies(cookies)?;
@@ -63,13 +62,11 @@ pub fn load_cookies(
             }
             BrowserEngine::Chromium => {
                 let root_path = profile.path.parent().ok_or_else(|| {
-                    crate::error::YError::InvalidPath("Selected browser's root dir".to_string())
+                    YError::InvalidPath(format!("{:?}'s root directory", browser))
                 })?;
                 let local_state = get_file_path_from_root_and_filename(root_path, "Local State")
                     .ok_or_else(|| {
-                        crate::error::YError::InvalidPath(
-                            "Selected browser's Local State".to_string(),
-                        )
+                        YError::InvalidPath(format!("{:?}'s Local State file", browser))
                     })?;
                 let cookies = read_chromium_cookies(&db_path, &local_state)?;
                 let exp_filtered_cookies = filter_exp_chromium_cookies(cookies)?;
