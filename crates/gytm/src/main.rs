@@ -1,27 +1,27 @@
-use api::{
-    client::{service::YtmService, ytm_client::YtmClient},
-    protocol::{ApiRequest, ApiResponse},
-};
-use config::Config;
+mod app;
+mod config;
+mod event;
+mod helper;
+mod notification;
+mod state;
+mod theme;
+mod view;
+mod worker;
+
+use crate::app::App;
+use crate::config::Config;
+use crate::state::{ClientState, Persist, PlayerState, QueueState};
+use crate::worker::spawn_api_worker;
 use crossterm::event::{Event, EventStream};
-use data::mpv::{MpvCommand, MpvEvent};
-use error::{YResult, log_to_file};
 use futures_util::StreamExt;
-use player::Player;
+use gytm_core::api::{ApiLoadingKind, ApiRequest, ApiResponse, YtmClient, YtmService};
+use gytm_core::error::{YResult, log_to_file};
+use gytm_core::player::{MpvClient, MpvCommand, MpvEvent};
 use ratatui::DefaultTerminal;
-use state::{
-    Persist, client_state::ClientState, player_state::PlayerState, queue_state::QueueState,
-};
 use std::{env, time::Duration};
 use tokio::{
     sync::mpsc::{self},
     time::MissedTickBehavior,
-};
-use tui::{
-    app::App,
-    handler,
-    ui::{self},
-    worker::spawn_api_worker,
 };
 
 #[cfg(feature = "dhat")]
@@ -34,10 +34,10 @@ async fn main() -> YResult<()> {
     #[cfg(feature = "dhat")]
     let _profiler = dhat::Profiler::new_heap();
 
-    let mut player = Player::default();
+    let mut mpv_client = MpvClient::default();
     let args: Vec<String> = env::args().collect();
     if args.len() > 1 && args[1] == "quit" {
-        player.shutdown();
+        mpv_client.shutdown();
         QueueState::delete().ok();
         println!("Exited gytm");
         std::process::exit(0);
@@ -60,7 +60,11 @@ async fn main() -> YResult<()> {
     let mut app = App::new(player_state, client_state, queue_state, &config, tx_api_req);
 
     println!("󱘖 Connecting to YouTube Music...");
-    let ytm_client = match YtmClient::new(&app.client_state).await {
+    let ytm_client = match app.client_state.to_context() {
+        Ok(context) => YtmClient::new(&context).await,
+        Err(_) => YtmClient::default().await,
+    };
+    let ytm_client = match ytm_client {
         Ok(d) => d,
         Err(e) => {
             log_to_file(&e);
@@ -74,33 +78,33 @@ async fn main() -> YResult<()> {
 
     let (tx_mpv, rx_mpv) = mpsc::channel::<MpvEvent>(32);
 
-    if Player::check_socket_exists()
-        && let Ok(stream) = player.connect_mpv().await
+    if MpvClient::check_socket_exists()
+        && let Ok(stream) = mpv_client.connect_mpv().await
     {
-        player.observe_mpv(stream, tx_mpv).await?;
+        mpv_client.observe_mpv(stream, tx_mpv).await?;
     } else {
         QueueState::delete().ok();
-        player.spawn_mpv()?;
-        let stream = player.connect_mpv().await?;
-        player.observe_mpv(stream, tx_mpv).await?;
-        player.send_mpv_command(MpvCommand::SetVol(app.player_state.volume))?;
+        mpv_client.spawn_mpv()?;
+        let stream = mpv_client.connect_mpv().await?;
+        mpv_client.observe_mpv(stream, tx_mpv).await?;
+        mpv_client.send_mpv_command(MpvCommand::SetVol(app.player_state.volume))?;
     }
 
     if is_logged_out {
         app.noti.notify(
-            tui::notification::NotifyType::Error,
+            crate::notification::NotifyType::Error,
             "Running in guest mode. Library features are unavailable".to_string(),
         );
     } else {
         app.tx_api_req.send(ApiRequest::FetchLibraryData).ok();
-        app.api_loading_kind = Some(api::protocol::ApiLoadingKind::FetchLibraryData);
+        app.api_loading_kind = Some(ApiLoadingKind::FetchLibraryData);
     }
 
     let mut terminal = ratatui::init();
     let result = run(
         &mut terminal,
         &mut app,
-        &mut player,
+        &mut mpv_client,
         &config,
         rx_api_res,
         rx_mpv,
@@ -113,7 +117,7 @@ async fn main() -> YResult<()> {
 async fn run(
     terminal: &mut DefaultTerminal,
     app: &mut App,
-    player: &mut Player,
+    player: &mut MpvClient,
     config: &Config,
     mut rx_api_res: mpsc::UnboundedReceiver<ApiResponse>,
     mut rx_mpv: mpsc::Receiver<MpvEvent>,
@@ -131,7 +135,7 @@ async fn run(
         app.noti.tick(elapsed);
 
         terminal.draw(|f| {
-            ui::render(app, f, config, start_time);
+            view::render(app, f, config, start_time);
             app.noti.render(f, f.area());
         })?;
 
@@ -140,14 +144,14 @@ async fn run(
         tokio::select! {
             event = events.next() => match event {
                 Some(Ok(Event::Key(key))) => {
-                    handler::handle_key_events(key, app, player, config);
+                    event::handle_key_events(key, app, player, config);
                 }
                 Some(Ok(_)) => {}
                 Some(Err(e)) => return Err(e.into()),
                 None => break,
             },
-            Some(event) = rx_mpv.recv() => handler::handle_mpv_event(app, event),
-            Some(res) = rx_api_res.recv() => handler::handle_api_response(app, res, player),
+            Some(event) = rx_mpv.recv() => event::handle_mpv_event(app, event),
+            Some(res) = rx_api_res.recv() => event::handle_api_response(app, res, player),
             _ = tick.tick(), if animating => {}
         }
     }

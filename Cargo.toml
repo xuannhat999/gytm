@@ -1,14 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/api",
-  "crates/config",
-  "crates/tui",
-  "crates/data",
-  "crates/error",
-  "crates/player",
+  "crates/gytm-core",
   "crates/gytm",
-  "crates/state",
 ]
 
 [workspace.dependencies]
@@ -39,13 +33,7 @@ gjson = "0.8.0"
 basic-toml = "0.1"
 rust-ini = "0.21.3"
 
-player = { path = "crates/player" }
-tui = { path = "crates/tui" }
-api = { path = "crates/api" }
-data = { path = "crates/data" }
-error = { path = "crates/error" }
-state = { path = "crates/state" }
-config = { path = "crates/config" }
+gytm-core = { path = "crates/gytm-core" }
 
 [profile.dev]
 debug = true
