@@ -1,0 +1,19 @@
+[package]
+name = "gytm-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+dirs = { workspace = true }
+thiserror = { workspace = true }
+reqwest = { workspace = true }
+tokio = { workspace = true, features = ["macros", "sync", "net", "io-util", "time"] }
+time = { workspace = true }
+url = { workspace = true }
+sha1_smol = { workspace = true }
+rookie = { workspace = true }
+rusqlite = { workspace = true }
+rust-ini = { workspace = true }
+gjson = { workspace = true }
