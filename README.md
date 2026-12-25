@@ -83,7 +83,7 @@ paru -S gytm-git
 
 ### Supported clients
 
-- **Chromium-based browsers**: Cookie decryption via `rookie` (AEAD). Requires access to the browser's `Local State` file for the encryption key.
+- **Chromium-based browsers**: Direct `Cookies` SQLite reading via `rusqlite`, with Linux cookie decryption using AES-128-CBC and keys from libsecret/KWallet (falling back to legacy keys). Requires an unlocked keyring/keyring daemon on Linux.
 - **Gecko-based browsers**: Direct `cookies.sqlite` reading via `rusqlite`. Supports **Firefox Multi-Account Containers** for selecting specific container contexts.
 
 ### Supported features
@@ -197,7 +197,7 @@ To fix this, you need to ensure your system's credential store is accessible bef
 
 ### - Invalid cookie / Client setup fails
 - Ensure the selected browser profile is currently signed into YouTube or YouTube Music.
-- For Chromium browsers, ensure the browser's `Local State` file is accessible (needed for cookie decryption).
+- For Chromium browsers on Linux, ensure your keyring/KWallet is unlocked and accessible (needed for cookie decryption).
 - For Gecko browsers, ensure `cookies.sqlite` exists in the profile directory and is not locked by a running browser instance.
 
 # ❤️ Credits & Inspiration

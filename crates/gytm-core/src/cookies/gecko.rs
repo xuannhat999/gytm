@@ -10,7 +10,9 @@ use reqwest::{Url, cookie::Jar};
 use rusqlite::Connection;
 
 use crate::api::{YTM_DOMAIN, YTM_URL};
-use crate::cookies::get_file_path_from_root_and_filename;
+use crate::cookies::{
+    cleanup_temp_sqlite, copy_sqlite_with_wal, get_file_path_from_root_and_filename,
+};
 
 pub fn get_gecko_containers_from_profile(profile_path: &Path) -> YResult<Vec<GeckoContainer>> {
     let file_path = get_file_path_from_root_and_filename(profile_path, "containers.json");
@@ -24,7 +26,7 @@ pub(crate) fn read_gecko_cookies(
     db_path: &Path,
     container_id: Option<i32>,
 ) -> YResult<Vec<GeckoCookie>> {
-    let tmp_path = copy_sqlite_with_wal(db_path)?;
+    let tmp_path = copy_sqlite_with_wal(db_path, "gecko_cookies")?;
 
     let result = (|| -> YResult<Vec<GeckoCookie>> {
         let conn = Connection::open(&tmp_path)?;
@@ -145,7 +147,7 @@ pub(crate) fn get_gecko_profiles_from_sqlite(root_path: &Path) -> YResult<Vec<Br
         None => return Ok(Vec::new()),
     };
 
-    let tmp_sqlite = copy_sqlite_with_wal(&sqlite_path)?;
+    let tmp_sqlite = copy_sqlite_with_wal(&sqlite_path, "gecko_profiles")?;
     let result = (|| -> YResult<Vec<BrowserProfile>> {
         let conn = Connection::open(&tmp_sqlite)?;
         let profiles = conn
@@ -228,29 +230,6 @@ fn get_gecko_containers_from_json(json_path: &Path) -> YResult<Vec<GeckoContaine
         true
     });
     Ok(containers)
-}
-
-fn copy_sqlite_with_wal(db_path: &Path) -> YResult<PathBuf> {
-    let tmp_dir = std::env::temp_dir();
-    let unique_name = format!("gecko_cookies_{}.sqlite", std::process::id());
-    let tmp_path = tmp_dir.join(unique_name);
-
-    fs::copy(db_path, &tmp_path)?;
-
-    for ext in ["-wal", "-shm"] {
-        let src = PathBuf::from(format!("{}{}", db_path.display(), ext));
-        if src.exists() {
-            let dst = PathBuf::from(format!("{}{}", tmp_path.display(), ext));
-            let _ = fs::copy(&src, &dst);
-        }
-    }
-    Ok(tmp_path)
-}
-
-fn cleanup_temp_sqlite(tmp_path: &Path) {
-    let _ = fs::remove_file(tmp_path);
-    let _ = fs::remove_file(format!("{}-wal", tmp_path.display()));
-    let _ = fs::remove_file(format!("{}-shm", tmp_path.display()));
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

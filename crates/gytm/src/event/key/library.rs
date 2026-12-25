@@ -1,7 +1,7 @@
 use crate::app::{App, EditPlaylistInfoFocus, FocusArea, PopupState};
 use crate::event::table::handle_table_event;
 use crossterm::event::KeyCode;
-use gytm_core::api::PrivacyType;
+use gytm_core::PrivacyType;
 
 pub(super) fn handle_albums_key(app: &mut App, key_code: KeyCode) {
     if handle_table_event(&mut app.albums_tablestate, app.albums.len(), key_code) {

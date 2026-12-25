@@ -5,10 +5,10 @@ use crate::api::client::payloads::{
     QueryWithParamsPayload, SaveAlbumPayload, SaveOrUnsaveListPayload, TargetContent,
     TargetPayload, VideoIdPayload,
 };
-use crate::api::models::{PrivacyType, SearchType, Song};
 use crate::api::{USER_AGENT, YTM_URL};
 use crate::cookies;
 use crate::error::{YError, YResult};
+use crate::{PrivacyType, SearchType, Song};
 use reqwest::{
     Client, RequestBuilder,
     cookie::Jar,
@@ -56,7 +56,9 @@ impl YtmClient {
             &context.browser,
             &context.profile,
             context.gecko_container.as_ref(),
-        ) {
+        )
+        .await
+        {
             let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
 
             return Ok(Self {

@@ -66,11 +66,11 @@ pub enum YError {
     #[error("{0} rejected by YouTube Music")]
     ApiActionFailed(&'static str),
 
-    #[error("Invalid file content in: {0}")]
+    #[error("Invalid content format at: {0}")]
     InvalidFileContent(PathBuf),
 
-    #[error("Extract cookies by Rookie crate failed: {0}")]
-    RookieError(String),
+    #[error("Failed to decrypt cookie: {0}")]
+    CookieDecryptError(String),
 }
 
 pub type YResult<T> = std::result::Result<T, YError>;

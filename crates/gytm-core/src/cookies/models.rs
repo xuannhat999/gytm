@@ -11,7 +11,8 @@ pub enum BrowserEngine {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Browser {
     // Chromium
-    Chrome,
+    #[serde(alias = "Chrome")]
+    Chromium,
     GoogleChrome,
     Brave,
     BraveOrigin,
@@ -33,7 +34,7 @@ impl Browser {
 }
 
 pub static ALL_BROWSERS: &[Browser] = &[
-    Browser::Chrome,
+    Browser::Chromium,
     Browser::GoogleChrome,
     Browser::Brave,
     Browser::BraveOrigin,

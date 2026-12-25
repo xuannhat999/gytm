@@ -1,8 +1,8 @@
 use super::super::widgets::{render_background, render_spinner};
-use crate::app::{App, EditPlaylistInfoFocus, PopupState};
+use crate::app::{ApiLoadingKind, App, EditPlaylistInfoFocus, PopupState};
 use crate::config::Config;
 use crate::theme::Theme;
-use gytm_core::api::{ApiLoadingKind, PrivacyType};
+use gytm_core::PrivacyType;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},

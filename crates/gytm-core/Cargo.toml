@@ -13,7 +13,14 @@ tokio = { workspace = true, features = ["macros", "sync", "net", "io-util", "tim
 time = { workspace = true }
 url = { workspace = true }
 sha1_smol = { workspace = true }
-rookie = { workspace = true }
+aes = { workspace = true }
+cbc = { workspace = true }
+pbkdf2 = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
 rusqlite = { workspace = true }
 rust-ini = { workspace = true }
 gjson = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { workspace = true }

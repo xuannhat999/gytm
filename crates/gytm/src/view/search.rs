@@ -1,8 +1,7 @@
 use super::widgets::render_spinner;
-use crate::app::{App, FocusArea, SearchSongSource};
+use crate::app::{ApiLoadingKind, App, FocusArea, SearchSongSource};
 use crate::helper::format_time;
 use crate::theme::Theme;
-use gytm_core::api::ApiLoadingKind;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},

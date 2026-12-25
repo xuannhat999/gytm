@@ -1,7 +1,7 @@
-use crate::app::{App, FocusArea, PopupState, SearchSongSource};
+use crate::app::{ApiLoadingKind, App, FocusArea, PopupState, SearchSongSource};
 use crate::event::table::handle_table_event;
 use crossterm::event::KeyCode;
-use gytm_core::api::{ApiLoadingKind, ApiRequest};
+use gytm_core::api::ApiRequest;
 use gytm_core::error::log_to_file;
 use gytm_core::player::MpvClient;
 

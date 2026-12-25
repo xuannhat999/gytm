@@ -1,9 +1,10 @@
-use crate::app::{App, EditPlaylistInfoFocus, PopupState};
+use crate::app::{ApiLoadingKind, App, EditPlaylistInfoFocus, PopupState};
 use crate::event::list::handle_list_event;
 use crate::notification::NotifyType;
 use crate::state::{ClientState, Persist};
 use crossterm::event::{KeyCode, KeyEvent};
-use gytm_core::api::{ApiLoadingKind, ApiRequest, ClientContext, PrivacyType};
+use gytm_core::PrivacyType;
+use gytm_core::api::{ApiRequest, ClientContext};
 use gytm_core::cookies::{
     self, ALL_BROWSERS, BrowserEngine, get_gecko_containers_from_profile, get_profiles_from_browser,
 };

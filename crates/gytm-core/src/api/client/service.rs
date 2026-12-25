@@ -1,11 +1,11 @@
 use crate::api::ClientContext;
 use crate::api::client::{parser, ytm_client::YtmClient};
-use crate::api::models::{Playlist, PrivacyType, SearchType, Song};
 use crate::cookies::{Account, load_cookies};
 use crate::error::{
     YError::{self},
     YResult, log_to_file,
 };
+use crate::{Playlist, PrivacyType, SearchType, Song};
 
 pub struct YtmService {
     client: YtmClient,
@@ -25,7 +25,8 @@ impl YtmService {
             &context.browser,
             &context.profile,
             context.gecko_container.as_ref(),
-        )?;
+        )
+        .await?;
         self.client
             .reload(
                 jar,

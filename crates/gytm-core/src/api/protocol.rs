@@ -1,7 +1,7 @@
 use crate::api::ClientContext;
-use crate::api::models::{Playlist, PrivacyType, Song};
 use crate::cookies::Account;
 use crate::error::YResult;
+use crate::{Playlist, PrivacyType, Song};
 
 pub enum ApiRequest {
     CreatePlaylist {
@@ -61,16 +61,4 @@ pub enum ApiResponse {
     ReloadApiCLient(YResult<ClientContext>),
     SetClient(YResult<ClientContext>),
     ToggleGuest(YResult<()>),
-}
-
-#[derive(PartialEq)]
-pub enum ApiLoadingKind {
-    CreatePlaylist,
-    SaveToPlaylist,
-    Search,
-    FetchLibraryData,
-    GetSongsToView,
-    GetSongsToPlay,
-    FetchAccountsList,
-    ReloadClient,
 }

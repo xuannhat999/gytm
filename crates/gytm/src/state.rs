@@ -1,4 +1,5 @@
-use gytm_core::api::{ClientContext, Song};
+use gytm_core::Song;
+use gytm_core::api::ClientContext;
 use gytm_core::cookies::{Account, Browser, BrowserProfile, GeckoContainer};
 use gytm_core::error::{YError, YResult, log_to_file};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
