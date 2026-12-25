@@ -9,11 +9,17 @@ serde_json = { workspace = true }
 dirs = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { workspace = true }
-tokio = { workspace = true, features = ["macros", "sync", "net", "io-util", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "net", "io-util", "time"] }
 time = { workspace = true }
 url = { workspace = true }
-sha1_smol = { workspace = true }
-rookie = { workspace = true }
+aes = { workspace = true }
+cbc = { workspace = true }
+pbkdf2 = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
 rusqlite = { workspace = true }
 rust-ini = { workspace = true }
 gjson = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { workspace = true }

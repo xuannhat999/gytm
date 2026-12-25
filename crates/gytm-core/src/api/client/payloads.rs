@@ -1,4 +1,4 @@
-use crate::api::models::PrivacyType;
+use crate::PrivacyType;
 use serde::Serialize;
 
 #[derive(Serialize)]

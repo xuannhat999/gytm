@@ -1,4 +1,4 @@
-use crate::api::Song;
+use crate::Song;
 use crate::error::{YError, YResult, log_to_file};
 use crate::player::{MpvCommand, MpvEvent, MpvResponse};
 

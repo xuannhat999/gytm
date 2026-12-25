@@ -7,7 +7,7 @@ pub enum SearchType {
 }
 
 impl SearchType {
-    pub fn get_param(&self) -> &'static str {
+    pub(crate) fn get_param(&self) -> &'static str {
         match self {
             SearchType::Album => "EgWKAQIYAWoSEAUQAxAEEAoQCRAVEA4QERAQ",
             SearchType::Song => "EgWKAQIIAWoQEAQQAxAKEAUQCRAQEBUQEQ%3D%3D",

@@ -1,9 +1,8 @@
 use super::super::widgets::{
     render_background, render_side_info, render_spinner, render_v_divider, select_keymap,
 };
-use crate::app::{App, PopupState};
+use crate::app::{ApiLoadingKind, App, PopupState};
 use crate::config::Config;
-use gytm_core::api::ApiLoadingKind;
 use gytm_core::cookies::{ALL_BROWSERS, BrowserEngine};
 use ratatui::{
     Frame,

@@ -5,11 +5,11 @@ mod queue;
 mod search;
 mod songs;
 
-use crate::app::{App, AppPage, FocusArea, PopupState};
+use crate::app::{ApiLoadingKind, App, AppPage, FocusArea, PopupState};
 use crate::config::Config;
 use crate::notification::NotifyType;
 use crossterm::event::{KeyCode, KeyEvent};
-use gytm_core::api::{ApiLoadingKind, ApiRequest};
+use gytm_core::api::ApiRequest;
 use gytm_core::error::log_to_file;
 use gytm_core::player::MpvClient;
 

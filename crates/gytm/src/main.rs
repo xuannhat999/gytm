@@ -8,13 +8,13 @@ mod theme;
 mod view;
 mod worker;
 
-use crate::app::App;
+use crate::app::{ApiLoadingKind, App};
 use crate::config::Config;
 use crate::state::{ClientState, Persist, PlayerState, QueueState};
 use crate::worker::spawn_api_worker;
 use crossterm::event::{Event, EventStream};
 use futures_util::StreamExt;
-use gytm_core::api::{ApiLoadingKind, ApiRequest, ApiResponse, YtmClient, YtmService};
+use gytm_core::api::{ApiRequest, ApiResponse, YtmClient, YtmService};
 use gytm_core::error::{YResult, log_to_file};
 use gytm_core::player::{MpvClient, MpvCommand, MpvEvent};
 use ratatui::DefaultTerminal;

@@ -1,7 +1,6 @@
 use super::super::widgets::{render_background, render_spinner};
-use crate::app::{App, PopupState};
+use crate::app::{ApiLoadingKind, App, PopupState};
 use crate::config::Config;
-use gytm_core::api::ApiLoadingKind;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},

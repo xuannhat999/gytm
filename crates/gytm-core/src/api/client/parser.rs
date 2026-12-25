@@ -1,5 +1,5 @@
-use crate::api::models::{Playlist, Song};
 use crate::error::{YError, YResult};
+use crate::{Playlist, Song};
 
 use crate::api::client::helper::parse_duration_to_secs;
 

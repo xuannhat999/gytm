@@ -2,10 +2,11 @@ use crate::config::Config;
 use crate::helper::get_url_from_vid_id;
 use crate::notification::{NotificationManager, NotifyType};
 use crate::state::{ClientState, Persist, PlayMode, PlayerState, QueueState};
-use gytm_core::api::{ApiLoadingKind, ApiRequest, Playlist, PrivacyType, Song};
+use gytm_core::api::ApiRequest;
 use gytm_core::cookies::{Account, Browser, BrowserProfile, GeckoContainer};
 use gytm_core::error::{YResult, log_to_file};
 use gytm_core::player::{MpvClient, MpvCommand};
+use gytm_core::{Playlist, PrivacyType, Song};
 use ratatui::widgets::{ListState, ScrollbarState, TableState};
 use tokio::sync::mpsc;
 
@@ -265,6 +266,17 @@ pub enum AppPage {
     Search = 1,
 }
 
+#[derive(PartialEq)]
+pub enum ApiLoadingKind {
+    CreatePlaylist,
+    SaveToPlaylist,
+    Search,
+    FetchLibraryData,
+    GetSongsToView,
+    GetSongsToPlay,
+    FetchAccountsList,
+    ReloadClient,
+}
 // App actions
 
 impl App {

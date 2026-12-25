@@ -1,7 +1,7 @@
-use crate::app::{App, PopupState};
+use crate::app::{ApiLoadingKind, App, PopupState};
 use crate::notification::NotifyType;
 use crate::state::{ClientState, Persist};
-use gytm_core::api::{ApiLoadingKind, ApiRequest, ApiResponse};
+use gytm_core::api::{ApiRequest, ApiResponse};
 use gytm_core::error::{YError, log_to_file};
 use gytm_core::player::MpvClient;
 use ratatui::widgets::ListState;

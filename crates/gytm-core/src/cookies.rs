@@ -1,10 +1,18 @@
 use crate::error::{YError, YResult, log_to_file};
 use reqwest::cookie::Jar;
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 
 use crate::cookies::{
     chromium::{
-        build_jar_sapisid_from_chromium_cookies, filter_exp_chromium_cookies,
+        build_jar_from_chromium_cookies, filter_exp_chromium_cookies,
         get_chromium_profiles_from_root, read_chromium_cookies,
     },
     gecko::{
@@ -12,15 +20,15 @@ use crate::cookies::{
         get_gecko_profiles_from_sqlite, read_gecko_cookies,
     },
 };
+mod browser;
 mod chromium;
 mod gecko;
-mod models;
 
+pub use browser::{ALL_BROWSERS, Account, Browser, BrowserEngine, BrowserProfile, GeckoContainer};
 pub use gecko::get_gecko_containers_from_profile;
-pub use models::{ALL_BROWSERS, Account, Browser, BrowserEngine, BrowserProfile, GeckoContainer};
 
 pub fn get_profiles_from_browser(browser: &Browser) -> YResult<Vec<BrowserProfile>> {
-    match get_root_path_from_browser(browser) {
+    match browser.get_root_path() {
         Some(root) => {
             let engine = browser.engine();
             let profiles = match engine {
@@ -39,49 +47,12 @@ pub fn get_profiles_from_browser(browser: &Browser) -> YResult<Vec<BrowserProfil
     }
 }
 
-pub fn load_cookies(
+pub async fn load_cookies(
     browser: &Browser,
     profile: &BrowserProfile,
     container: Option<&GeckoContainer>,
 ) -> YResult<(Jar, String)> {
-    let result = (|| -> YResult<(Jar, String)> {
-        let engine = browser.engine();
-        let db_path = get_db_path_from_profile_path(&profile.path, &engine).ok_or_else(|| {
-            crate::error::YError::InvalidPath("Selected browser's db file path".to_string())
-        })?;
-        let res = match engine {
-            BrowserEngine::Gecko => {
-                let cookies = read_gecko_cookies(
-                    &db_path,
-                    container
-                        .ok_or(YError::MissApiClientContext("Container".to_string()))?
-                        .id,
-                )?;
-                let exp_filtered_cookies = filter_exp_gecko_cookies(cookies)?;
-
-                build_jar_from_gecko_cookies(exp_filtered_cookies)
-            }
-            BrowserEngine::Chromium => {
-                let root_path = profile.path.parent().ok_or_else(|| {
-                    crate::error::YError::InvalidPath("Selected browser's root dir".to_string())
-                })?;
-                let local_state = get_file_path_from_root_and_filename(root_path, "Local State")
-                    .ok_or_else(|| {
-                        crate::error::YError::InvalidPath(
-                            "Selected browser's Local State".to_string(),
-                        )
-                    })?;
-                let cookies = read_chromium_cookies(&db_path, &local_state)?;
-                let exp_filtered_cookies = filter_exp_chromium_cookies(cookies)?;
-                build_jar_sapisid_from_chromium_cookies(exp_filtered_cookies)
-            }
-        };
-        log_to_file(format!(
-            "Loaded cookies from:\n - BROWSER: {:?}\n - PROFILE: {:?}\n - CONTAINER: {:?}",
-            browser, profile, container
-        ));
-        res
-    })();
+    let result = load_cookies_inner(browser, profile, container).await;
     if let Err(e) = &result {
         log_to_file(format!(
             "Failed to load cookies from :\n - BROWSER: {:?}\n - PROFILE: {:?}\n - CONTAINER: {:?}\n - Error: {e}",
@@ -89,6 +60,36 @@ pub fn load_cookies(
         ));
     }
     result
+}
+
+async fn load_cookies_inner(
+    browser: &Browser,
+    profile: &BrowserProfile,
+    container: Option<&GeckoContainer>,
+) -> YResult<(Jar, String)> {
+    let engine = browser.engine();
+    let db_path = get_db_path_from_profile_path(&profile.path, &engine)
+        .ok_or_else(|| YError::InvalidPath(format!("{:?}'s db file", browser)))?;
+    let res = match engine {
+        BrowserEngine::Gecko => {
+            let container_id = container
+                .ok_or(YError::MissApiClientContext("Gecko container".to_string()))?
+                .id;
+            let cookies = read_gecko_cookies(db_path, container_id).await?;
+            let exp_filtered_cookies = filter_exp_gecko_cookies(cookies)?;
+            build_jar_from_gecko_cookies(exp_filtered_cookies)
+        }
+        BrowserEngine::Chromium => {
+            let cookies = read_chromium_cookies(db_path, browser).await?;
+            let exp_filtered_cookies = filter_exp_chromium_cookies(cookies)?;
+            build_jar_from_chromium_cookies(exp_filtered_cookies)
+        }
+    };
+    log_to_file(format!(
+        "Loaded cookies from:\n - BROWSER: {:?}\n - PROFILE: {:?}\n - CONTAINER: {:?}",
+        browser, profile, container
+    ));
+    res
 }
 
 pub(super) fn get_db_path_from_profile_path(
@@ -106,84 +107,122 @@ pub(super) fn get_db_path_from_profile_path(
     Some(cookie_filepath)
 }
 
-pub(super) fn get_file_path_from_root_and_filename(root: &Path, filename: &str) -> Option<PathBuf> {
-    let file_path = root.join(filename);
+pub(super) fn get_file_path_from_root_and_filename(
+    root: &Path,
+    file_name: &str,
+) -> Option<PathBuf> {
+    let file_path = root.join(file_name);
     if !file_path.exists() || !file_path.is_file() {
         return None;
     }
     Some(file_path)
 }
 
-fn get_root_path_from_browser(browser: &Browser) -> Option<PathBuf> {
-    let config_dir = dirs::config_dir().unwrap_or_default();
-    let home_dir = dirs::home_dir().unwrap_or_default();
-    let roots = match browser {
-        Browser::Chrome => vec![
-            "chromium",
-            "snap/chromium/common/chromium",
-            ".var/app/org.chromium.Chromium/config/chromium",
-        ],
-        Browser::GoogleChrome => vec![
-            "google-chrome",
-            "google-chrome-beta",
-            "google-chrome-unstable",
-            "snap/google-chrome/common/.config/google-chrome",
-            ".var/app/com.google.Chrome/config/google-chrome",
-        ],
-        Browser::Brave => vec![
-            "BraveSoftware/Brave-Browser",
-            "BraveSoftware/Brave-Browser-Beta",
-            "BraveSoftware/Brave-Browser-Dev",
-            "BraveSoftware/Brave-Browser-Nightly",
-            "snap/brave/common/.config/BraveSoftware/Brave-Browser",
-            ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
-        ],
-        Browser::BraveOrigin => vec![
-            "BraveSoftware/Brave-Origin",
-            "BraveSoftware/Brave-Origin-Beta",
-            "BraveSoftware/Brave-Origin-Nightly",
-            "snap/brave/common/.config/BraveSoftware/Brave-Browser-Beta",
-            ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser-Nightly",
-        ],
-        Browser::Edge => vec![
-            "microsoft-edge",
-            "microsoft-edge-beta",
-            "microsoft-edge-dev",
-            ".var/app/com.microsoft.Edge/config/microsoft-edge",
-        ],
-        Browser::Vivaldi => vec![
-            "vivaldi",
-            "vivaldi-beta",
-            "vivaldi-snapshot",
-            ".var/app/com.vivaldi.Vivaldi/config/vivaldi",
-        ],
-        Browser::FireFox => vec![
-            "mozilla/firefox",
-            ".mozilla/firefox",
-            ".mozilla/firefox-trunk",
-            "snap/firefox/common/.mozilla/firefox",
-            ".var/app/org.mozilla.firefox/.mozilla/firefox",
-        ],
-        Browser::LibreWolf => vec![
-            "librewolf/librewolf",
-            ".var/app/io.gitlab.LibreWolf-Community/.librewolf",
-        ],
-        Browser::Zen => vec![
-            "zen",
-            ".zen",
-            ".var/app/app.zen_browser.zen/data/zen",
-            ".var/app/app.zen_browser.zen/.zen/",
-        ],
-    };
-    for p in roots {
-        let temp_path = config_dir.join(p);
-        if temp_path.exists() {
-            return Some(temp_path);
-        }
-        let temp_path = home_dir.join(p);
-        if temp_path.exists() {
-            return Some(temp_path);
+static TEMP_SQLITE_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+pub(super) struct TempSqlite {
+    path: PathBuf,
+}
+
+impl TempSqlite {
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempSqlite {
+    fn drop(&mut self) {
+        cleanup_temp_sqlite(&self.path);
+    }
+}
+
+fn cleanup_temp_sqlite(tmp_path: &Path) {
+    let _ = std::fs::remove_file(tmp_path);
+    let _ = std::fs::remove_file(format!("{}-wal", tmp_path.display()));
+    let _ = std::fs::remove_file(format!("{}-shm", tmp_path.display()));
+}
+
+fn copy_to_new_file(src: &Path, dst: &Path) -> io::Result<()> {
+    let mut src_file = File::open(src)?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut dst_file = options.open(dst)?;
+    io::copy(&mut src_file, &mut dst_file)?;
+    dst_file.flush()
+}
+
+pub(super) fn copy_sqlite_with_wal(db_path: &Path, prefix: &str) -> YResult<TempSqlite> {
+    let tmp_dir = std::env::temp_dir();
+    let mut last_err = None;
+
+    for _ in 0..8 {
+        let counter = TEMP_SQLITE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp_path = tmp_dir.join(format!(
+            "{}_{}_{}_{}.sqlite",
+            prefix,
+            std::process::id(),
+            nanos,
+            counter
+        ));
+
+        match copy_to_new_file(db_path, &tmp_path) {
+            Ok(()) => {
+                let guard = TempSqlite { path: tmp_path };
+                for ext in ["-wal", "-shm"] {
+                    let src = PathBuf::from(format!("{}{}", db_path.display(), ext));
+                    if !src.exists() {
+                        continue;
+                    }
+                    let dst = PathBuf::from(format!("{}{}", guard.path().display(), ext));
+                    match copy_to_new_file(&src, &dst) {
+                        Ok(()) => {}
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                        Err(e) => return Err(e.into()),
+                    }
+                }
+                return Ok(guard);
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                last_err = Some(e);
+            }
+            Err(e) => {
+                cleanup_temp_sqlite(&tmp_path);
+                return Err(e.into());
+            }
         }
     }
-    None
+
+    Err(last_err
+        .unwrap_or_else(|| io::Error::other("failed to create unique temp sqlite file"))
+        .into())
+}
+
+pub(super) fn format_cookie_string(
+    name: &str,
+    value: &str,
+    host: &str,
+    path: &str,
+    is_secure: bool,
+    is_http_only: bool,
+) -> String {
+    let mut cookie = format!("{name}={value}");
+    if !path.is_empty() {
+        cookie.push_str(&format!("; Path={path}"));
+    }
+    if !host.is_empty() {
+        cookie.push_str(&format!("; Domain={host}"));
+    }
+    if is_secure {
+        cookie.push_str("; Secure");
+    }
+    if is_http_only {
+        cookie.push_str("; HttpOnly");
+    }
+    cookie
 }

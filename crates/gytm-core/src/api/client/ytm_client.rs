@@ -5,15 +5,16 @@ use crate::api::client::payloads::{
     QueryWithParamsPayload, SaveAlbumPayload, SaveOrUnsaveListPayload, TargetContent,
     TargetPayload, VideoIdPayload,
 };
-use crate::api::models::{PrivacyType, SearchType, Song};
 use crate::api::{USER_AGENT, YTM_URL};
 use crate::cookies;
 use crate::error::{YError, YResult};
+use crate::{PrivacyType, SearchType, Song};
 use reqwest::{
     Client, RequestBuilder,
     cookie::Jar,
     header::{HeaderMap, HeaderValue},
 };
+use sha1::{Digest, Sha1};
 use std::sync::Arc;
 
 macro_rules! ytm_endpoint {
@@ -56,7 +57,9 @@ impl YtmClient {
             &context.browser,
             &context.profile,
             context.gecko_container.as_ref(),
-        ) {
+        )
+        .await
+        {
             let (http, innertube_api_key, client_version) = build_client_fields(jar).await?;
 
             return Ok(Self {
@@ -78,11 +81,9 @@ impl YtmClient {
             .unwrap()
             .as_secs();
 
-        let mut hasher = sha1_smol::Sha1::new();
         let message = format!("{timestamp} {sapisid} {}", YTM_URL);
-        hasher.update(message.as_bytes());
-        let result = hasher.digest();
-        let hex_hash = result.to_string();
+        let result = Sha1::digest(message.as_bytes());
+        let hex_hash: String = result.iter().map(|byte| format!("{byte:02x}")).collect();
         format!("{}_{}", timestamp, hex_hash)
     }
 
