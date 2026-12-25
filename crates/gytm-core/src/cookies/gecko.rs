@@ -11,7 +11,7 @@ use rusqlite::Connection;
 
 use crate::api::{YTM_DOMAIN, YTM_URL};
 use crate::cookies::{
-    cleanup_temp_sqlite, copy_sqlite_with_wal, get_file_path_from_root_and_filename,
+    copy_sqlite_with_wal, format_cookie_string, get_file_path_from_root_and_filename,
 };
 
 pub fn get_gecko_containers_from_profile(profile_path: &Path) -> YResult<Vec<GeckoContainer>> {
@@ -22,14 +22,13 @@ pub fn get_gecko_containers_from_profile(profile_path: &Path) -> YResult<Vec<Gec
     Ok(Vec::new())
 }
 
-pub(crate) fn read_gecko_cookies(
-    db_path: &Path,
+pub(crate) async fn read_gecko_cookies(
+    db_path: PathBuf,
     container_id: Option<i32>,
 ) -> YResult<Vec<GeckoCookie>> {
-    let tmp_path = copy_sqlite_with_wal(db_path, "gecko_cookies")?;
-
-    let result = (|| -> YResult<Vec<GeckoCookie>> {
-        let conn = Connection::open(&tmp_path)?;
+    tokio::task::spawn_blocking(move || {
+        let tmp_sqlite = copy_sqlite_with_wal(&db_path, "gecko_cookies")?;
+        let conn = Connection::open(tmp_sqlite.path())?;
         let host_pattern = format!("%{}", YTM_DOMAIN);
         match container_id {
             Some(container_id) => {
@@ -82,16 +81,16 @@ pub(crate) fn read_gecko_cookies(
                 rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
             }
         }
-    })();
-    cleanup_temp_sqlite(&tmp_path);
-    result
+    })
+    .await
+    .map_err(|e| YError::BackgroundTaskError(e.to_string()))?
 }
 
 pub(crate) fn filter_exp_gecko_cookies(cookies: Vec<GeckoCookie>) -> YResult<Vec<GeckoCookie>> {
     let now_secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs() as i64;
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
 
     let valid_cookies: Vec<GeckoCookie> = cookies
         .into_iter()
@@ -115,9 +114,13 @@ pub(crate) fn build_jar_from_gecko_cookies(cookies: Vec<GeckoCookie>) -> YResult
         if cookie.name == "SAPISID" {
             sapisid = Some(cookie.value.clone());
         }
-        let cookie_str = format!(
-            "{}={}; Path={}; Secure; HttpOnly",
-            cookie.name, cookie.value, cookie.path
+        let cookie_str = format_cookie_string(
+            &cookie.name,
+            &cookie.value,
+            &cookie.host,
+            &cookie.path,
+            cookie.is_secure,
+            cookie.is_http_only,
         );
         jar.add_cookie_str(&cookie_str, &url);
     }
@@ -148,25 +151,21 @@ pub(crate) fn get_gecko_profiles_from_sqlite(root_path: &Path) -> YResult<Vec<Br
     };
 
     let tmp_sqlite = copy_sqlite_with_wal(&sqlite_path, "gecko_profiles")?;
-    let result = (|| -> YResult<Vec<BrowserProfile>> {
-        let conn = Connection::open(&tmp_sqlite)?;
-        let profiles = conn
-            .prepare("SELECT path, name FROM Profiles")
-            .and_then(|mut stmt| {
-                stmt.query_map([], |row| {
-                    let path: String = row.get(0)?;
-                    let name: String = row.get(1)?;
-                    Ok(BrowserProfile {
-                        name,
-                        path: root_path.join(path),
-                    })
-                })?
-                .collect::<Result<Vec<_>, _>>()
-            })?;
-        Ok(profiles)
-    })();
-    cleanup_temp_sqlite(&tmp_sqlite);
-    result
+    let conn = Connection::open(tmp_sqlite.path())?;
+    let profiles = conn
+        .prepare("SELECT path, name FROM Profiles")
+        .and_then(|mut stmt| {
+            stmt.query_map([], |row| {
+                let path: String = row.get(0)?;
+                let name: String = row.get(1)?;
+                Ok(BrowserProfile {
+                    name,
+                    path: root_path.join(path),
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()
+        })?;
+    Ok(profiles)
 }
 
 pub(crate) fn get_gecko_profiles_from_ini(root_path: &Path) -> YResult<Vec<BrowserProfile>> {

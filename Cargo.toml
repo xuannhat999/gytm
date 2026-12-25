@@ -18,7 +18,6 @@ crossterm = { version = "0.29.0", features = ["event-stream"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 dirs = "7.0.0"
 thiserror = "2.0.18"
-sha1_smol = "1.0"
 aes = "0.9.4"
 cbc = "0.2.1"
 pbkdf2 = "0.13.0"

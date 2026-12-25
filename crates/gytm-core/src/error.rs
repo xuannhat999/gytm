@@ -71,6 +71,9 @@ pub enum YError {
 
     #[error("Failed to decrypt cookie: {0}")]
     CookieDecryptError(String),
+
+    #[error("Background task failed: {0}")]
+    BackgroundTaskError(String),
 }
 
 pub type YResult<T> = std::result::Result<T, YError>;

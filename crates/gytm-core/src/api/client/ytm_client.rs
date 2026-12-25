@@ -14,6 +14,7 @@ use reqwest::{
     cookie::Jar,
     header::{HeaderMap, HeaderValue},
 };
+use sha1::{Digest, Sha1};
 use std::sync::Arc;
 
 macro_rules! ytm_endpoint {
@@ -80,11 +81,9 @@ impl YtmClient {
             .unwrap()
             .as_secs();
 
-        let mut hasher = sha1_smol::Sha1::new();
         let message = format!("{timestamp} {sapisid} {}", YTM_URL);
-        hasher.update(message.as_bytes());
-        let result = hasher.digest();
-        let hex_hash = result.to_string();
+        let result = Sha1::digest(message.as_bytes());
+        let hex_hash: String = result.iter().map(|byte| format!("{byte:02x}")).collect();
         format!("{}_{}", timestamp, hex_hash)
     }
 

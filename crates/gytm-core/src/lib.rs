@@ -1,7 +1,7 @@
 pub mod api;
+pub mod common;
 pub mod cookies;
 pub mod error;
-pub mod models;
 pub mod player;
 
-pub use models::*;
+pub use common::*;
