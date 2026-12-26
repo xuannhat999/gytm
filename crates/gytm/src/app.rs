@@ -243,7 +243,7 @@ pub enum PlayerStatus {
     Paused,
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub enum SearchSongSource {
     #[default]
     Song,
@@ -387,11 +387,11 @@ impl App {
         (custom_playlists_idx, custom_playlists_liststate)
     }
 
-    pub(crate) fn unsave_album(&mut self) {
+    pub(crate) fn remove_album(&mut self) {
         if let Some(i) = self.albums_tablestate.selected() {
             if let Some(album) = self.albums.get(i) {
                 self.tx_api_req
-                    .send(ApiRequest::UnsaveAlbum(album.clone()))
+                    .send(ApiRequest::RemoveAlbum(album.clone()))
                     .ok();
                 if let Some(pos) = self
                     .search_albums
@@ -408,7 +408,7 @@ impl App {
         }
     }
 
-    pub(crate) fn unsave_playlist(&mut self) {
+    pub(crate) fn remove_playlist(&mut self) {
         if let Some(i) = self.playlists_tablestate.selected() {
             if let Some(playlist) = self.playlists.get(i) {
                 if playlist.playlist_id == "LM" || playlist.playlist_id == "SE" {
@@ -419,11 +419,11 @@ impl App {
                 } else {
                     if playlist.is_custom {
                         self.tx_api_req
-                            .send(ApiRequest::UnsaveCusPlaylist(playlist.clone()))
+                            .send(ApiRequest::RemoveCusPlaylist(playlist.clone()))
                             .ok();
                     } else {
                         self.tx_api_req
-                            .send(ApiRequest::UnsaveAlbum(playlist.clone()))
+                            .send(ApiRequest::RemoveAlbum(playlist.clone()))
                             .ok();
                     };
                     self.playlists.remove(i);
@@ -496,7 +496,7 @@ impl App {
                         .ok();
                 } else {
                     self.tx_api_req
-                        .send(ApiRequest::UnsaveAlbum(selected.clone()))
+                        .send(ApiRequest::RemoveAlbum(selected.clone()))
                         .ok();
                     selected.is_saved = false;
                     if let Some(idx) = self

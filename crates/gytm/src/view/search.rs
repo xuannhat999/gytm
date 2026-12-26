@@ -64,9 +64,9 @@ pub(super) fn render_search_albums(frame: &mut Frame, app: &mut App, area: Rect,
     };
 
     let bottom_nav = Line::from(vec![
-        Span::styled("[ Save/Unsave: ", theme.text_style()),
+        Span::styled("[ Save/Remove: ", theme.text_style()),
         Span::styled("x ", theme.key_style()),
-        Span::styled("| View content: ", theme.text_style()),
+        Span::styled("| View songs: ", theme.text_style()),
         Span::styled("l ", theme.key_style()),
         Span::styled(" ]", theme.text_style()),
     ]);
@@ -121,11 +121,15 @@ pub(super) fn render_search_albums(frame: &mut Frame, app: &mut App, area: Rect,
 
 pub(super) fn render_search_songs(frame: &mut Frame, app: &mut App, area: Rect, theme: &Theme) {
     let keymap = Line::from(vec![
-        Span::styled("[ Add to Queue: ", theme.text_style()),
+        Span::styled("[ Add to queue: ", theme.text_style()),
         Span::styled("a ", theme.key_style()),
-        Span::styled("| Save to Playlist: ", theme.text_style()),
+        Span::styled("| Save to playlist: ", theme.text_style()),
         Span::styled("x ", theme.key_style()),
-        Span::styled("| Switch type: ", theme.text_style()),
+        if app.search_songs_source == SearchSongSource::Song {
+            Span::styled("| Toggle videos: ", theme.text_style())
+        } else {
+            Span::styled("| Toggle songs: ", theme.text_style())
+        },
         Span::styled("h/l", theme.key_style()),
         Span::styled(" ]", theme.text_style()),
     ]);

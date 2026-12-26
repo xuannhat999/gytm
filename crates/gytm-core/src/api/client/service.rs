@@ -169,9 +169,9 @@ impl YtmService {
         self.client.save_to_playlist(song, playlist_id).await
     }
 
-    pub async fn unsave_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_from_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
         self.check_auth()?;
-        self.client.unsave_to_playlist(song, playlist_id).await
+        self.client.remove_from_playlist(song, playlist_id).await
     }
 
     pub async fn like_song(&self, song: &Song) -> YResult<()> {
@@ -189,14 +189,14 @@ impl YtmService {
         self.client.save_album(playlist_id).await
     }
 
-    pub async fn unsave_album(&self, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_album(&self, playlist_id: &str) -> YResult<()> {
         self.check_auth()?;
-        self.client.unsave_album(playlist_id).await
+        self.client.remove_album(playlist_id).await
     }
 
-    pub async fn unsave_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
         self.check_auth()?;
-        self.client.unsave_cus_playlist(playlist_id).await
+        self.client.remove_cus_playlist(playlist_id).await
     }
 
     fn check_auth(&self) -> YResult<()> {

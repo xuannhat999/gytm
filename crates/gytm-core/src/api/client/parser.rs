@@ -253,6 +253,9 @@ pub fn parse_search_songs(data: &str) -> YResult<Vec<Song>> {
         data,
         "contents.tabbedSearchResultsRenderer.tabs.0.tabRenderer.content.sectionListRenderer.contents",
     );
+    if !contents.exists() {
+        return Err(YError::InvalidResponse("Search songs".to_string()));
+    }
     let mut songs = Vec::new();
     contents.each(|_, section| {
         let items = section.get("musicShelfRenderer.contents");
@@ -315,7 +318,9 @@ pub fn parse_related_songs(data: &str) -> YResult<Vec<Song>> {
         data,
         "contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer.tabs.0.tabRenderer.content.musicQueueRenderer.content.playlistPanelRenderer.contents",
     );
-
+    if !json.exists() {
+        return Err(YError::InvalidResponse("Get related songs".to_string()));
+    }
     let mut songs = Vec::new();
     json.each(|_, item| {
         if songs.len() >= 30 {

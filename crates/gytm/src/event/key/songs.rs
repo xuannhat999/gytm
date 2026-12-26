@@ -59,7 +59,7 @@ pub(super) fn handle_songs_key(key_event: KeyEvent, app: &mut App, player: &mut 
                                     .ok()
                             } else {
                                 app.tx_api_req
-                                    .send(ApiRequest::UnsaveSong {
+                                    .send(ApiRequest::RemoveSong {
                                         song: song.clone(),
                                         playlist_id: list.playlist_id.clone(),
                                     })

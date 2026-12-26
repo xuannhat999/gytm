@@ -2,7 +2,7 @@ use crate::api::ClientContext;
 use crate::api::client::payloads::{
     ActionsContent, BrowseIdPayload, ClientInfo, ClientPayload, ContextPayload,
     CreatePlaylistPayload, GetContinuationPayload, GetRelatedSongsPayload, PlaylistIdPayload,
-    QueryWithParamsPayload, SaveAlbumPayload, SaveOrUnsaveListPayload, TargetContent,
+    QueryWithParamsPayload, SaveAlbumPayload, SaveOrRemoveListPayload, TargetContent,
     TargetPayload, VideoIdPayload,
 };
 use crate::api::{USER_AGENT, YTM_URL};
@@ -288,7 +288,7 @@ impl YtmClient {
         Ok(())
     }
 
-    pub async fn unsave_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_cus_playlist(&self, playlist_id: &str) -> YResult<()> {
         let body = PlaylistIdPayload {
             context: self.get_context(),
             playlist_id,
@@ -304,7 +304,7 @@ impl YtmClient {
         Ok(())
     }
 
-    pub async fn unsave_album(&self, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_album(&self, playlist_id: &str) -> YResult<()> {
         let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
@@ -333,7 +333,7 @@ impl YtmClient {
             removed_video_id: None,
             set_video_id: None,
         }];
-        let body = SaveOrUnsaveListPayload {
+        let body = SaveOrRemoveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,
@@ -353,7 +353,7 @@ impl YtmClient {
         }
     }
 
-    pub async fn unsave_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
+    pub async fn remove_from_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
         let video_id = &song.video_id;
         let set_video_id = &song.set_video_id;
         let actions = vec![ActionsContent {
@@ -364,7 +364,7 @@ impl YtmClient {
             set_video_id: Some(set_video_id),
         }];
 
-        let body = SaveOrUnsaveListPayload {
+        let body = SaveOrRemoveListPayload {
             context: self.get_context(),
             actions,
             playlist_id,

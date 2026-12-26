@@ -132,15 +132,15 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 );
             }
         },
-        ApiResponse::UnsaveSong((res, title)) => match res {
+        ApiResponse::RemoveSong((res, title)) => match res {
             Ok(_) => {
                 app.noti
-                    .notify(NotifyType::Success, format!("Unsaved '{}'", title));
+                    .notify(NotifyType::Success, format!("Removed '{}'", title));
             }
             Err(e) => {
                 log_to_file(&e);
                 app.noti
-                    .notify(NotifyType::Error, format!("Failed to unsave '{}'\n", title));
+                    .notify(NotifyType::Error, format!("Failed to remove '{}'\n", title));
             }
         },
         ApiResponse::GetSongsToView { songs } => match songs {
@@ -172,31 +172,39 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 );
             }
         },
-        ApiResponse::UnsaveAlbum((res, list)) => match res {
+        ApiResponse::RemoveAlbum((res, list)) => match res {
             Ok(_) => {
                 app.noti.notify(
                     NotifyType::Success,
-                    format!("Unsaved album '{}'", list.title),
+                    format!("Removed album '{}' from library", list.title),
                 );
             }
             Err(e) => {
                 log_to_file(&e);
                 app.noti.notify(
                     NotifyType::Error,
-                    format!("Failed to unsave album '{}'\nError: {}", list.title, e),
+                    format!(
+                        "Failed to remove album '{}' from library\nError: {}",
+                        list.title, e
+                    ),
                 );
             }
         },
-        ApiResponse::UnsaveCusPlaylist((res, title)) => match res {
+        ApiResponse::RemoveCusPlaylist((res, title)) => match res {
             Ok(_) => {
-                app.noti
-                    .notify(NotifyType::Success, format!("Unsaved playlist '{}'", title));
+                app.noti.notify(
+                    NotifyType::Success,
+                    format!("Removed playlist '{}' from library", title),
+                );
             }
             Err(e) => {
                 log_to_file(&e);
                 app.noti.notify(
                     NotifyType::Error,
-                    format!("Failed to unsave playlist '{}'\nError: {}", title, e),
+                    format!(
+                        "Failed to remove playlist '{}' from library\nError: {}",
+                        title, e
+                    ),
                 );
             }
         },

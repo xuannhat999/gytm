@@ -13,7 +13,7 @@ pub enum ApiRequest {
         song: Song,
         playlist_id: String,
     },
-    UnsaveSong {
+    RemoveSong {
         song: Song,
         playlist_id: String,
     },
@@ -22,8 +22,8 @@ pub enum ApiRequest {
     UnlikeSong(Song),
     GetSongsToView(Playlist),
     GetSongsToPlay(Playlist),
-    UnsaveAlbum(Playlist),
-    UnsaveCusPlaylist(Playlist),
+    RemoveAlbum(Playlist),
+    RemoveCusPlaylist(Playlist),
     SaveAlbum(Playlist),
     GetRelatedSongsToPlay(Song),
     FetchLibraryData,
@@ -37,7 +37,7 @@ pub enum ApiRequest {
 pub enum ApiResponse {
     CreatePlaylist(YResult<Playlist>),
     SaveSong(YResult<(Song, String)>),
-    UnsaveSong((YResult<()>, String)),
+    RemoveSong((YResult<()>, String)),
     LikeSong(YResult<Song>),
     UnlikeSong((YResult<()>, String)),
     Search {
@@ -52,8 +52,8 @@ pub enum ApiResponse {
         songs: YResult<Vec<Song>>,
         playlist_id: String,
     },
-    UnsaveAlbum((YResult<()>, Playlist)),
-    UnsaveCusPlaylist((YResult<()>, String)),
+    RemoveAlbum((YResult<()>, Playlist)),
+    RemoveCusPlaylist((YResult<()>, String)),
     SaveAlbum((YResult<()>, Playlist)),
     GetRelatedSongsToPlay(YResult<Vec<Song>>),
     FetchLibraryData(YResult<(Vec<Playlist>, Vec<Playlist>)>),

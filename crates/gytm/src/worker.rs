@@ -50,12 +50,12 @@ pub fn spawn_api_worker(
                     };
                     ApiResponse::UnlikeSong((res, song.title))
                 }
-                ApiRequest::UnsaveSong { song, playlist_id } => {
-                    let res = match ytm_service.unsave_to_playlist(&song, &playlist_id).await {
+                ApiRequest::RemoveSong { song, playlist_id } => {
+                    let res = match ytm_service.remove_from_playlist(&song, &playlist_id).await {
                         Ok(_) => Ok(()),
                         Err(e) => Err(e),
                     };
-                    ApiResponse::UnsaveSong((res, song.title))
+                    ApiResponse::RemoveSong((res, song.title))
                 }
                 ApiRequest::GetSongsToView(playlist) => {
                     let songs = ytm_service.get_songs(&playlist.browse_id).await;
@@ -68,19 +68,19 @@ pub fn spawn_api_worker(
                         playlist_id: playlist.playlist_id,
                     }
                 }
-                ApiRequest::UnsaveAlbum(playlist) => {
-                    let res = match ytm_service.unsave_album(&playlist.playlist_id).await {
+                ApiRequest::RemoveAlbum(playlist) => {
+                    let res = match ytm_service.remove_album(&playlist.playlist_id).await {
                         Ok(_) => Ok(()),
                         Err(e) => Err(e),
                     };
-                    ApiResponse::UnsaveAlbum((res, playlist))
+                    ApiResponse::RemoveAlbum((res, playlist))
                 }
-                ApiRequest::UnsaveCusPlaylist(playlist) => {
-                    let res = match ytm_service.unsave_cus_playlist(&playlist.playlist_id).await {
+                ApiRequest::RemoveCusPlaylist(playlist) => {
+                    let res = match ytm_service.remove_cus_playlist(&playlist.playlist_id).await {
                         Ok(_) => Ok(()),
                         Err(e) => Err(e),
                     };
-                    ApiResponse::UnsaveCusPlaylist((res, playlist.title))
+                    ApiResponse::RemoveCusPlaylist((res, playlist.title))
                 }
                 ApiRequest::SaveAlbum(album) => {
                     let res = match ytm_service.save_album(&album.playlist_id).await {
