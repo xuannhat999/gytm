@@ -3,6 +3,7 @@ use crate::error::{YError, YResult, log_to_file};
 use crate::player::{MPV_PLAYLIST, MPV_SOCKET, MpvCommand, MpvEvent, MpvResponse};
 
 use std::{
+    borrow::Cow,
     fs,
     io::Write,
     os::unix::process::CommandExt,
@@ -109,12 +110,10 @@ impl MpvClient {
                     cmd = rx.recv() => {
                         match cmd {
                             Some(mpv_cmd) => {
-                                let cmd = match_command(mpv_cmd);
-                                if !cmd.is_empty() {
-                                    if let Err(e) = writer.write_all(cmd.as_bytes()).await {
-                                        log_to_file(format!("Failed to send command to mpv: {e}"));
-                                        break;
-                                    }
+                                let cmd = match_cmd(mpv_cmd);
+                                if let Err(e) = writer.write_all(cmd.as_bytes()).await {
+                                    log_to_file(format!("Failed to send command to mpv: {e}"));
+                                    break;
                                 }
                             }
                             None => { break; }
@@ -241,67 +240,48 @@ impl MpvClient {
         Ok(())
     }
 }
-fn match_command(mpv_cmd: MpvCommand) -> String {
-    let cmd_str = match mpv_cmd {
-        MpvCommand::Shuffle => r#"{"command": ["playlist-shuffle"]}"#,
-        MpvCommand::Unshuffle => r#"{"command": ["playlist-unshuffle"]}"#,
-        MpvCommand::PlayNext => {
-            return r#"{"command": ["playlist-next", "force"]}"#.to_string()
-                + "\n"
-                + r#"{"command": ["set_property", "pause", false]}"#
-                + "\n";
-        }
-
-        MpvCommand::PlayPrev => {
-            return r#"{"command": ["playlist-prev", "force"]}"#.to_string()
-                + "\n"
-                + r#"{"command": ["set_property", "pause", false]}"#
-                + "\n";
-        }
-        MpvCommand::SeekBackward(secs) => {
-            return format!(r#"{{"command": ["seek", -{}, "relative"]}}"#, secs) + "\n";
-        }
-        MpvCommand::SeekForward(secs) => {
-            return format!(r#"{{"command": ["seek", {}, "relative"]}}"#, secs) + "\n";
-        }
-        MpvCommand::DecreaseVol => r#"{"command": ["add", "volume", -5]}"#,
-        MpvCommand::IncreaseVol => r#"{"command": ["add", "volume", 5]}"#,
-        MpvCommand::TogglePause => r#"{"command": ["cycle", "pause"]}"#,
-        MpvCommand::SetVol(volume) => {
-            return format!(r#"{{"command": ["set_property", "volume", {}]}}"#, volume) + "\n";
-        }
-        MpvCommand::PlayPos(pos) => {
-            return format!(
-                r#"{{"command": ["set_property", "playlist-pos", {}]}}"#,
-                pos
-            ) + "\n"
-                + r#"{"command": ["set_property", "pause", false]}"#
-                + "\n";
-        }
-        MpvCommand::LoadList => {
-            return format!(
-                r#"{{"command": ["loadlist", "{}", "replace"]}}"#,
-                MPV_PLAYLIST
-            ) + "\n"
-                + r#"{"command": ["set_property", "pause", false]}"#
-                + "\n";
-        }
-        MpvCommand::AppendSong(url) => {
-            return format!(r#"{{"command": ["loadfile", "{}", "append-play"]}}"#, url) + "\n";
-        }
+fn match_cmd(mpv_cmd: MpvCommand) -> Cow<'static, str> {
+    match mpv_cmd {
+        MpvCommand::Shuffle => Cow::Borrowed("{\"command\": [\"playlist-shuffle\"]}\n"),
+        MpvCommand::Unshuffle => Cow::Borrowed("{\"command\": [\"playlist-unshuffle\"]}\n"),
+        MpvCommand::PlayNext => Cow::Borrowed(
+            "{\"command\": [\"playlist-next\", \"force\"]}\n\
+             {\"command\": [\"set_property\", \"pause\", false]}\n",
+        ),
+        MpvCommand::PlayPrev => Cow::Borrowed(
+            "{\"command\": [\"playlist-prev\", \"force\"]}\n\
+             {\"command\": [\"set_property\", \"pause\", false]}\n",
+        ),
+        MpvCommand::SeekBackward(secs) => Cow::Owned(format!(
+            "{{\"command\": [\"seek\", -{secs}, \"relative\"]}}\n"
+        )),
+        MpvCommand::SeekForward(secs) => Cow::Owned(format!(
+            "{{\"command\": [\"seek\", {secs}, \"relative\"]}}\n"
+        )),
+        MpvCommand::DecreaseVol => Cow::Borrowed("{\"command\": [\"add\", \"volume\", -5]}\n"),
+        MpvCommand::IncreaseVol => Cow::Borrowed("{\"command\": [\"add\", \"volume\", 5]}\n"),
+        MpvCommand::TogglePause => Cow::Borrowed("{\"command\": [\"cycle\", \"pause\"]}\n"),
+        MpvCommand::SetVol(volume) => Cow::Owned(format!(
+            "{{\"command\": [\"set_property\", \"volume\", {volume}]}}\n"
+        )),
+        MpvCommand::PlayPos(pos) => Cow::Owned(format!(
+            "{{\"command\": [\"set_property\", \"playlist-pos\", {pos}]}}\n\
+             {{\"command\": [\"set_property\", \"pause\", false]}}\n"
+        )),
+        MpvCommand::LoadList => Cow::Owned(format!(
+            "{{\"command\": [\"loadlist\", \"{MPV_PLAYLIST}\", \"replace\"]}}\n\
+             {{\"command\": [\"set_property\", \"pause\", false]}}\n"
+        )),
+        MpvCommand::AppendSong(url) => Cow::Owned(format!(
+            "{}\n",
+            serde_json::json!({ "command": ["loadfile", url, "append-play"] })
+        )),
         MpvCommand::RemovePos(idx) => {
-            return format!(r#"{{"command": ["playlist-remove", {}]}}"#, idx) + "\n";
+            Cow::Owned(format!("{{\"command\": [\"playlist-remove\", {idx}]}}\n"))
         }
-        MpvCommand::Clear => {
-            return r#"{"command": ["stop"]}"#.to_string()
-                + "\n"
-                + r#"{"command": ["playlist-clear"]}"#
-                + "\n";
-        }
-    };
-    if cmd_str.is_empty() {
-        String::new()
-    } else {
-        format!("{}\n", cmd_str)
+        MpvCommand::Clear => Cow::Borrowed(
+            "{\"command\": [\"stop\"]}\n\
+             {\"command\": [\"playlist-clear\"]}\n",
+        ),
     }
 }
