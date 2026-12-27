@@ -97,7 +97,7 @@ pub struct SaveAlbumPayload<'a, T: Serialize> {
 }
 
 #[derive(Serialize)]
-pub struct SaveOrUnsaveListPayload<'a> {
+pub struct SaveOrRemoveListPayload<'a> {
     pub context: ClientPayload<'a>,
     pub actions: Vec<ActionsContent<'a>>,
     #[serde(rename = "playlistId")]

@@ -13,7 +13,7 @@ pub(super) fn handle_player_key(
 ) {
     match key_event.code {
         KeyCode::Char(' ') if app.playing_song_idx.is_some() => {
-            if let Err(e) = player.send_mpv_command(MpvCommand::TogglePause) {
+            if let Err(e) = player.send_cmd(MpvCommand::TogglePause) {
                 log_to_file(&e);
             }
         }
@@ -21,11 +21,11 @@ pub(super) fn handle_player_key(
             let res = match app.player_state.play_mode {
                 PlayMode::DefaultMode => {
                     app.player_state.play_mode = PlayMode::ShuffleMode;
-                    player.send_mpv_command(MpvCommand::Shuffle)
+                    player.send_cmd(MpvCommand::Shuffle)
                 }
                 PlayMode::ShuffleMode => {
                     app.player_state.play_mode = PlayMode::DefaultMode;
-                    player.send_mpv_command(MpvCommand::Unshuffle)
+                    player.send_cmd(MpvCommand::Unshuffle)
                 }
             };
             if let Err(e) = res {
@@ -36,39 +36,35 @@ pub(super) fn handle_player_key(
         }
         KeyCode::Char('n') => {
             if !app.queue_state.queue.is_empty()
-                && let Err(e) = player.send_mpv_command(MpvCommand::PlayNext)
+                && let Err(e) = player.send_cmd(MpvCommand::PlayNext)
             {
                 log_to_file(&e);
             }
         }
         KeyCode::Char('b') => {
             if !app.queue_state.queue.is_empty()
-                && let Err(e) = player.send_mpv_command(MpvCommand::PlayPrev)
+                && let Err(e) = player.send_cmd(MpvCommand::PlayPrev)
             {
                 log_to_file(&e);
             }
         }
         KeyCode::Char('-') => {
-            if let Err(e) = player.send_mpv_command(MpvCommand::DecreaseVol) {
+            if let Err(e) = player.send_cmd(MpvCommand::DecreaseVol) {
                 log_to_file(&e);
             }
         }
         KeyCode::Char('+') => {
-            if let Err(e) = player.send_mpv_command(MpvCommand::IncreaseVol) {
+            if let Err(e) = player.send_cmd(MpvCommand::IncreaseVol) {
                 log_to_file(&e);
             }
         }
         KeyCode::Left => {
-            if let Err(e) =
-                player.send_mpv_command(MpvCommand::SeekBackward(config.seek_seconds as i64))
-            {
+            if let Err(e) = player.send_cmd(MpvCommand::SeekBackward(config.seek_seconds as i64)) {
                 log_to_file(&e);
             }
         }
         KeyCode::Right => {
-            if let Err(e) =
-                player.send_mpv_command(MpvCommand::SeekForward(config.seek_seconds as i64))
-            {
+            if let Err(e) = player.send_cmd(MpvCommand::SeekForward(config.seek_seconds as i64)) {
                 log_to_file(&e);
             }
         }

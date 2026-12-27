@@ -185,9 +185,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                                     account: None,
                                 };
                                 app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                                app.tx_api_req
-                                    .send(ApiRequest::FetchAccountsList(context))
-                                    .ok();
+                                app.tx_api_req.send(ApiRequest::FetchAccounts(context)).ok();
                             }
                         }
                     }
@@ -242,9 +240,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             account: None,
                         };
                         app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                        app.tx_api_req
-                            .send(ApiRequest::FetchAccountsList(context))
-                            .ok();
+                        app.tx_api_req.send(ApiRequest::FetchAccounts(context)).ok();
                     }
                 }
                 _ => {}
@@ -372,9 +368,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                 Ok(mut context) => {
                     context.account = None;
                     app.api_loading_kind = Some(ApiLoadingKind::FetchAccountsList);
-                    app.tx_api_req
-                        .send(ApiRequest::FetchAccountsList(context))
-                        .ok();
+                    app.tx_api_req.send(ApiRequest::FetchAccounts(context)).ok();
                 }
                 Err(_) => {
                     app.popup_state = PopupState::ApiClientInfo;

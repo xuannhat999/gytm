@@ -43,16 +43,16 @@ pub(super) fn render_list(
             Span::styled("/j ", theme.key_style()),
             Span::styled("| Play: ", theme.text_style()),
             Span::styled("Enter ", theme.key_style()),
-            Span::styled("| Unsave: ", theme.text_style()),
+            Span::styled("| Remove: ", theme.text_style()),
             Span::styled("x ", theme.key_style()),
             Span::styled("]", theme.text_style()),
         ]);
         block = block.title_bottom(bottom_nav.alignment(ratatui::layout::Alignment::Center));
     } else {
         let bottom_nav = Line::from(vec![
-            Span::styled("[ View content: ", theme.text_style()),
+            Span::styled("[ View songs: ", theme.text_style()),
             Span::styled("l ", theme.key_style()),
-            Span::styled("| Create playlist: ", theme.text_style()),
+            Span::styled("| Create: ", theme.text_style()),
             Span::styled("a ", theme.key_style()),
             Span::styled("]", theme.text_style()),
         ]);
@@ -151,7 +151,7 @@ pub(super) fn render_songs(
         theme.inactive_border_style()
     };
     let keymap = Line::from(vec![
-        Span::styled("[ Save/Unsave song: ", theme.text_style()),
+        Span::styled("[ Save/Remove song: ", theme.text_style()),
         Span::styled("x/X ", theme.key_style()),
         Span::styled("| Add to Queue: ", theme.text_style()),
         Span::styled("a ", theme.key_style()),

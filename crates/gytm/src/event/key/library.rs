@@ -9,7 +9,7 @@ pub(super) fn handle_albums_key(app: &mut App, key_code: KeyCode) {
     }
     match key_code {
         KeyCode::Char('l') => app.view_list_content(FocusArea::Albums),
-        KeyCode::Char('x') => app.unsave_album(),
+        KeyCode::Char('x') => app.remove_album(),
         KeyCode::Enter => app.play_list(FocusArea::Albums),
         _ => {}
     }
@@ -21,7 +21,7 @@ pub(super) fn handle_playlists_key(app: &mut App, key_code: KeyCode) {
     }
     match key_code {
         KeyCode::Char('l') => app.view_list_content(FocusArea::Playlists),
-        KeyCode::Char('x') => app.unsave_playlist(),
+        KeyCode::Char('x') => app.remove_playlist(),
         KeyCode::Char('a') => {
             app.popup_state = PopupState::EditPlaylistInfo {
                 title: String::new(),

@@ -243,7 +243,7 @@ pub enum PlayerStatus {
     Paused,
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub enum SearchSongSource {
     #[default]
     Song,
@@ -294,10 +294,10 @@ impl App {
             return Ok(());
         }
         let url = get_url_from_vid_id(&song.video_id);
-        player.send_mpv_command(MpvCommand::AppendSong(url))?;
+        player.send_cmd(MpvCommand::AppendSong(url))?;
         if self.player_state.play_mode == PlayMode::ShuffleMode && self.queue_state.queue.len() == 3
         {
-            player.send_mpv_command(MpvCommand::Shuffle)?;
+            player.send_cmd(MpvCommand::Shuffle)?;
         }
         self.noti.notify(
             NotifyType::Success,
@@ -314,7 +314,7 @@ impl App {
         idx: usize,
         mpv_idx: usize,
     ) {
-        if let Err(e) = player.send_mpv_command(MpvCommand::RemovePos(mpv_idx)) {
+        if let Err(e) = player.send_cmd(MpvCommand::RemovePos(mpv_idx)) {
             log_to_file(&e);
         } else {
             if let Some(playing_idx) = self.playing_song_idx {
@@ -337,7 +337,7 @@ impl App {
     }
 
     pub(crate) fn clear_queue(&mut self, player: &MpvClient) -> YResult<()> {
-        player.send_mpv_command(MpvCommand::Clear)?;
+        player.send_cmd(MpvCommand::Clear)?;
         self.player_status = PlayerStatus::Idle;
         self.playing_song_idx = None;
         self.time_pos = None;
@@ -356,12 +356,12 @@ impl App {
     ) -> YResult<()> {
         if !songs.is_empty() {
             player.write_playlist(&songs)?;
-            player.send_mpv_command(MpvCommand::LoadList)?;
+            player.send_cmd(MpvCommand::LoadList)?;
             if start_index > 0 {
-                player.send_mpv_command(MpvCommand::PlayPos(start_index))?;
+                player.send_cmd(MpvCommand::PlayPos(start_index))?;
             }
             if self.player_state.play_mode == PlayMode::ShuffleMode {
-                player.send_mpv_command(MpvCommand::Shuffle)?;
+                player.send_cmd(MpvCommand::Shuffle)?;
             }
             self.queue_state.queue = songs;
             self.queue_tablestate.select(Some(start_index));
@@ -387,11 +387,11 @@ impl App {
         (custom_playlists_idx, custom_playlists_liststate)
     }
 
-    pub(crate) fn unsave_album(&mut self) {
+    pub(crate) fn remove_album(&mut self) {
         if let Some(i) = self.albums_tablestate.selected() {
             if let Some(album) = self.albums.get(i) {
                 self.tx_api_req
-                    .send(ApiRequest::UnsaveAlbum(album.clone()))
+                    .send(ApiRequest::RemoveAlbum(album.clone()))
                     .ok();
                 if let Some(pos) = self
                     .search_albums
@@ -408,7 +408,7 @@ impl App {
         }
     }
 
-    pub(crate) fn unsave_playlist(&mut self) {
+    pub(crate) fn remove_playlist(&mut self) {
         if let Some(i) = self.playlists_tablestate.selected() {
             if let Some(playlist) = self.playlists.get(i) {
                 if playlist.playlist_id == "LM" || playlist.playlist_id == "SE" {
@@ -419,11 +419,11 @@ impl App {
                 } else {
                     if playlist.is_custom {
                         self.tx_api_req
-                            .send(ApiRequest::UnsaveCusPlaylist(playlist.clone()))
+                            .send(ApiRequest::RemoveCusPlaylist(playlist.clone()))
                             .ok();
                     } else {
                         self.tx_api_req
-                            .send(ApiRequest::UnsaveAlbum(playlist.clone()))
+                            .send(ApiRequest::RemoveAlbum(playlist.clone()))
                             .ok();
                     };
                     self.playlists.remove(i);
@@ -496,7 +496,7 @@ impl App {
                         .ok();
                 } else {
                     self.tx_api_req
-                        .send(ApiRequest::UnsaveAlbum(selected.clone()))
+                        .send(ApiRequest::RemoveAlbum(selected.clone()))
                         .ok();
                     selected.is_saved = false;
                     if let Some(idx) = self

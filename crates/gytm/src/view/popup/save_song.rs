@@ -69,7 +69,7 @@ pub(super) fn render_save_song_to_playlist_popup(
     let list_widget = List::new(items).highlight_style(config.theme.selected_item());
 
     let title = Line::from(vec![
-        Span::raw(" Saving "),
+        Span::raw("Save "),
         Span::styled(&selected_save_song.title, config.theme.key_style()),
         Span::raw(" to:"),
     ]);

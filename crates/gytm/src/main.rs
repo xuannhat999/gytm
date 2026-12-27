@@ -32,7 +32,9 @@ static ALLOC: dhat::Alloc = dhat::Alloc;
 async fn main() -> YResult<()> {
     // Dhat
     #[cfg(feature = "dhat")]
-    let _profiler = dhat::Profiler::new_heap();
+    let _profiler = dhat::Profiler::builder()
+        .file_name("dhat-heap.json")
+        .build();
 
     let mut mpv_client = MpvClient::default();
     let args: Vec<String> = env::args().collect();
@@ -78,16 +80,16 @@ async fn main() -> YResult<()> {
 
     let (tx_mpv, rx_mpv) = mpsc::channel::<MpvEvent>(32);
 
-    if MpvClient::check_socket_exists()
-        && let Ok(stream) = mpv_client.connect_mpv().await
+    if MpvClient::is_socket_exists()
+        && let Ok(stream) = mpv_client.connect().await
     {
-        mpv_client.observe_mpv(stream, tx_mpv).await?;
+        mpv_client.spawn_observer(stream, tx_mpv).await?;
     } else {
         QueueState::delete().ok();
         mpv_client.spawn_mpv()?;
-        let stream = mpv_client.connect_mpv().await?;
-        mpv_client.observe_mpv(stream, tx_mpv).await?;
-        mpv_client.send_mpv_command(MpvCommand::SetVol(app.player_state.volume))?;
+        let stream = mpv_client.connect().await?;
+        mpv_client.spawn_observer(stream, tx_mpv).await?;
+        mpv_client.send_cmd(MpvCommand::SetVol(app.player_state.volume))?;
     }
 
     if is_logged_out {

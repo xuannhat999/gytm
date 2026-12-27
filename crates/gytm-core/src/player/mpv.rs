@@ -1,6 +1,6 @@
 use crate::Song;
 use crate::error::{YError, YResult, log_to_file};
-use crate::player::{MpvCommand, MpvEvent, MpvResponse};
+use crate::player::{MPV_PLAYLIST, MPV_SOCKET, MpvCommand, MpvEvent, MpvResponse};
 
 use std::{
     fs,
@@ -24,7 +24,7 @@ impl MpvClient {
         self.shutdown();
         Command::new("mpv")
             .arg("--idle")
-            .arg(format!("--input-ipc-server={}", crate::player::MPV_SOCKET))
+            .arg(format!("--input-ipc-server={}", MPV_SOCKET))
             .arg("--video=no")
             .arg("--loop-playlist=inf")
             .arg("--cache=yes")
@@ -42,18 +42,15 @@ impl MpvClient {
     pub fn shutdown(&mut self) {
         std::process::Command::new("pkill")
             .arg("-f")
-            .arg(format!(
-                "mpv.*input-ipc-server={}",
-                crate::player::MPV_SOCKET
-            ))
+            .arg(format!("mpv.*input-ipc-server={}", MPV_SOCKET))
             .output()
             .ok();
         self.tx_mpv_cmd = None;
-        fs::remove_file(crate::player::MPV_SOCKET).ok();
+        fs::remove_file(MPV_SOCKET).ok();
     }
 
     // OBSERVE MPV SOCKET
-    pub async fn observe_mpv(
+    pub async fn spawn_observer(
         &mut self,
         stream: UnixStream,
         tx_event: tokio::sync::mpsc::Sender<MpvEvent>,
@@ -112,7 +109,7 @@ impl MpvClient {
                     cmd = rx.recv() => {
                         match cmd {
                             Some(mpv_cmd) => {
-                                let cmd = match_mpv_command(mpv_cmd);
+                                let cmd = match_command(mpv_cmd);
                                 if !cmd.is_empty() {
                                     if let Err(e) = writer.write_all(cmd.as_bytes()).await {
                                         log_to_file(format!("Failed to send command to mpv: {e}"));
@@ -203,12 +200,12 @@ impl MpvClient {
         Ok(())
     }
 
-    pub async fn connect_mpv(&mut self) -> YResult<UnixStream> {
+    pub async fn connect(&mut self) -> YResult<UnixStream> {
         let mut stream: Option<UnixStream> = None;
         let mut retries = 0;
         const MAX_RETRIES: u32 = 50;
         while retries < MAX_RETRIES {
-            match UnixStream::connect(crate::player::MPV_SOCKET).await {
+            match UnixStream::connect(MPV_SOCKET).await {
                 Ok(s) => {
                     stream = Some(s);
                     break;
@@ -224,11 +221,11 @@ impl MpvClient {
             None => Err(YError::MpvSocketError("Connect to mpv failed")),
         }
     }
-    pub fn check_socket_exists() -> bool {
-        std::path::Path::new(crate::player::MPV_SOCKET).exists()
+    pub fn is_socket_exists() -> bool {
+        std::path::Path::new(MPV_SOCKET).exists()
     }
 
-    pub fn send_mpv_command(&self, command: MpvCommand) -> YResult<()> {
+    pub fn send_cmd(&self, command: MpvCommand) -> YResult<()> {
         if let Some(ref tx) = self.tx_mpv_cmd {
             tx.send(command)?;
         }
@@ -236,7 +233,7 @@ impl MpvClient {
     }
 
     pub fn write_playlist(&self, songs: &[Song]) -> YResult<()> {
-        let path = crate::player::MPV_PLAYLIST;
+        let path = MPV_PLAYLIST;
         let mut file = fs::File::create(path)?;
         for song in songs {
             writeln!(file, "https://www.youtube.com/watch?v={}", song.video_id)?;
@@ -244,7 +241,7 @@ impl MpvClient {
         Ok(())
     }
 }
-fn match_mpv_command(mpv_cmd: MpvCommand) -> String {
+fn match_command(mpv_cmd: MpvCommand) -> String {
     let cmd_str = match mpv_cmd {
         MpvCommand::Shuffle => r#"{"command": ["playlist-shuffle"]}"#,
         MpvCommand::Unshuffle => r#"{"command": ["playlist-unshuffle"]}"#,
@@ -284,7 +281,7 @@ fn match_mpv_command(mpv_cmd: MpvCommand) -> String {
         MpvCommand::LoadList => {
             return format!(
                 r#"{{"command": ["loadlist", "{}", "replace"]}}"#,
-                crate::player::MPV_PLAYLIST
+                MPV_PLAYLIST
             ) + "\n"
                 + r#"{"command": ["set_property", "pause", false]}"#
                 + "\n";

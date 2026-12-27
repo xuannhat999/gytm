@@ -32,7 +32,7 @@ pub(super) fn render_create_playlist_popup(
         Span::styled("[ Tab: ", config.theme.text_style()),
         Span::styled("Next ", config.theme.key_style()),
         Span::styled("| Enter: ", config.theme.text_style()),
-        Span::styled("Create ", config.theme.key_style()),
+        Span::styled("Confirm ", config.theme.key_style()),
         Span::styled("| Esc: ", config.theme.text_style()),
         Span::styled("Cancel ", config.theme.key_style()),
         Span::styled("]", config.theme.text_style()),

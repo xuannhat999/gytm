@@ -30,13 +30,13 @@ pub(super) fn handle_queue_event(key_event: KeyEvent, app: &mut App, player: &mu
         KeyCode::Enter => {
             if let Some(i) = app.queue_tablestate.selected() {
                 if app.player_state.play_mode == PlayMode::DefaultMode {
-                    if let Err(e) = player.send_mpv_command(MpvCommand::PlayPos(i)) {
+                    if let Err(e) = player.send_cmd(MpvCommand::PlayPos(i)) {
                         log_to_file(&e);
                     }
                 } else {
                     if let Some(song) = app.queue_state.queue.get(i) {
                         if let Some(pos) = app.get_mpv_idx(&song.video_id)
-                            && let Err(e) = player.send_mpv_command(MpvCommand::PlayPos(pos))
+                            && let Err(e) = player.send_cmd(MpvCommand::PlayPos(pos))
                         {
                             log_to_file(&e);
                         }
