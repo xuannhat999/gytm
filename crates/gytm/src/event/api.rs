@@ -2,7 +2,7 @@ use crate::app::{ApiLoadingKind, App, PopupState};
 use crate::notification::NotifyType;
 use crate::state::{ClientState, Persist};
 use gytm_core::api::{ApiRequest, ApiResponse};
-use gytm_core::error::{YError, log_to_file};
+use gytm_core::error::{YError, write_log};
 use gytm_core::player::MpvClient;
 use ratatui::widgets::ListState;
 
@@ -17,7 +17,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     .notify(NotifyType::Success, "Created playlist".to_string());
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti
                     .notify(NotifyType::Error, format!("Failed to create playlist: {e}"));
             }
@@ -37,7 +37,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     && playing_list.eq(&playlist_id)
                 {
                     if let Err(e) = app.append_song_to_queue(player, song) {
-                        log_to_file(&e);
+                        write_log(&e);
                     }
                 }
             }
@@ -46,7 +46,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     .notify(NotifyType::Error, format!("Failed to {}", action));
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti
                     .notify(NotifyType::Error, format!("Failed to save song: {e}"));
             }
@@ -66,7 +66,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     }
                 }
                 Err(e) => {
-                    log_to_file(&e);
+                    write_log(&e);
                 }
             }
             match songs {
@@ -79,7 +79,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     }
                 }
                 Err(e) => {
-                    log_to_file(&e);
+                    write_log(&e);
                 }
             }
             match videos {
@@ -92,7 +92,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     }
                 }
                 Err(e) => {
-                    log_to_file(&e);
+                    write_log(&e);
                 }
             }
         }
@@ -109,12 +109,12 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     && playing_list.eq("LM")
                 {
                     if let Err(e) = app.append_song_to_queue(player, song) {
-                        log_to_file(&e);
+                        write_log(&e);
                     }
                 }
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti
                     .notify(NotifyType::Error, format!("Failed to like song: {e}"));
             }
@@ -125,7 +125,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     .notify(NotifyType::Success, format!("UnLiked '{}'", title));
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to unlike '{}'\nError: {}", title, e),
@@ -138,7 +138,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                     .notify(NotifyType::Success, format!("Removed '{}'", title));
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti
                     .notify(NotifyType::Error, format!("Failed to remove '{}'\n", title));
             }
@@ -153,7 +153,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 }
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to fetch songs\nError: {e}"),
@@ -165,7 +165,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 app.load_list(player, songs, 0, Some(playlist_id)).ok();
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to fetch songs\nError: {e}"),
@@ -180,7 +180,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 );
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!(
@@ -198,7 +198,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 );
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!(
@@ -217,7 +217,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 app.albums.push(album);
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to save album '{}'\nError: {}", album.title, e),
@@ -229,7 +229,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 app.load_list(player, related_songs, 0, None).ok();
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to fetch related songs\nError: {e}"),
@@ -252,7 +252,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 }
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to fetch Library data: {e}"),
@@ -280,7 +280,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                         NotifyType::Error,
                         format!("Failed to fetch account list: {e}"),
                     );
-                    log_to_file(e);
+                    write_log(e);
                 }
             }
             app.api_loading_kind = None;
@@ -298,7 +298,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 skip_clear = true;
             }
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 app.noti.notify(
                     NotifyType::Error,
                     format!("Failed to reload api client: {e}"),
@@ -313,7 +313,7 @@ pub fn handle_api_response(app: &mut App, response: ApiResponse, player: &MpvCli
                 );
             }
             Err(e) => {
-                log_to_file(e);
+                write_log(e);
             }
         },
     }

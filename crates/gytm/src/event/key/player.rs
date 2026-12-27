@@ -2,7 +2,7 @@ use crate::app::App;
 use crate::config::Config;
 use crate::state::{Persist, PlayMode};
 use crossterm::event::{KeyCode, KeyEvent};
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::{MpvClient, MpvCommand};
 
 pub(super) fn handle_player_key(
@@ -14,7 +14,7 @@ pub(super) fn handle_player_key(
     match key_event.code {
         KeyCode::Char(' ') if app.playing_song_idx.is_some() => {
             if let Err(e) = player.send_cmd(MpvCommand::TogglePause) {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Char('m') => {
@@ -29,43 +29,43 @@ pub(super) fn handle_player_key(
                 }
             };
             if let Err(e) = res {
-                log_to_file(&e);
+                write_log(&e);
             } else if let Err(e) = app.player_state.save() {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Char('n') => {
             if !app.queue_state.queue.is_empty()
                 && let Err(e) = player.send_cmd(MpvCommand::PlayNext)
             {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Char('b') => {
             if !app.queue_state.queue.is_empty()
                 && let Err(e) = player.send_cmd(MpvCommand::PlayPrev)
             {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Char('-') => {
             if let Err(e) = player.send_cmd(MpvCommand::DecreaseVol) {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Char('+') => {
             if let Err(e) = player.send_cmd(MpvCommand::IncreaseVol) {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Left => {
             if let Err(e) = player.send_cmd(MpvCommand::SeekBackward(config.seek_seconds as i64)) {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         KeyCode::Right => {
             if let Err(e) = player.send_cmd(MpvCommand::SeekForward(config.seek_seconds as i64)) {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         _ => {}

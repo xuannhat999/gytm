@@ -3,7 +3,7 @@ use crate::api::client::{parser, ytm_client::YtmClient};
 use crate::cookies::{Account, load_cookies};
 use crate::error::{
     YError::{self},
-    YResult, log_to_file,
+    YResult, write_log,
 };
 use crate::{Playlist, PrivacyType, SearchType, Song};
 
@@ -156,7 +156,7 @@ impl YtmService {
         let mut songs = match parser::parse_related_songs(&raw_data) {
             Ok(songs) => songs,
             Err(e) => {
-                log_to_file(&e);
+                write_log(&e);
                 Vec::new()
             }
         };
@@ -166,22 +166,26 @@ impl YtmService {
 
     pub async fn save_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
         self.check_auth()?;
-        self.client.save_to_playlist(song, playlist_id).await
+        self.client
+            .save_to_playlist(&song.video_id, playlist_id)
+            .await
     }
 
     pub async fn remove_from_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
         self.check_auth()?;
-        self.client.remove_from_playlist(song, playlist_id).await
+        self.client
+            .remove_from_playlist(&song.video_id, &song.set_video_id, playlist_id)
+            .await
     }
 
     pub async fn like_song(&self, song: &Song) -> YResult<()> {
         self.check_auth()?;
-        self.client.like_song(song).await
+        self.client.like_song(&song.video_id).await
     }
 
     pub async fn unlike_song(&self, song: &Song) -> YResult<()> {
         self.check_auth()?;
-        self.client.unlike_song(song).await
+        self.client.unlike_song(&song.video_id).await
     }
 
     pub async fn save_album(&self, playlist_id: &str) -> YResult<()> {

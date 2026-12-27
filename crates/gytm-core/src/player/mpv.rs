@@ -1,5 +1,5 @@
 use crate::Song;
-use crate::error::{YError, YResult, log_to_file};
+use crate::error::{YError, YResult, write_log};
 use crate::player::{MPV_PLAYLIST, MPV_SOCKET, MpvCommand, MpvEvent, MpvResponse};
 
 use std::{
@@ -66,7 +66,7 @@ impl MpvClient {
                 .await
                 .is_err()
             {
-                log_to_file(YError::MpvSocketError(
+                write_log(YError::MpvSocketError(
                     "Failed to send observe playlist command",
                 ));
                 return;
@@ -77,7 +77,7 @@ impl MpvClient {
                 .await
                 .is_err()
             {
-                log_to_file(YError::MpvSocketError(
+                write_log(YError::MpvSocketError(
                     "Failed to send observe volume command",
                 ));
                 return;
@@ -87,7 +87,7 @@ impl MpvClient {
                 .await
                 .is_err()
             {
-                log_to_file(YError::MpvSocketError(
+                write_log(YError::MpvSocketError(
                     "Failed to send observe pause command",
                 ));
                 return;
@@ -102,7 +102,7 @@ impl MpvClient {
                     // SEND TIME_POS CMD EVERY 1s
                     _ = tick.tick() => {
                         if let Err(e) = writer.write_all(b"{\"command\": [\"get_property\", \"time-pos\"]}\n").await {
-                            log_to_file(format!("Failed to send time-pos: {e}"));
+                            write_log(format!("Failed to send time-pos: {e}"));
                             break;
                         }
                     }
@@ -112,7 +112,7 @@ impl MpvClient {
                             Some(mpv_cmd) => {
                                 let cmd = match_cmd(mpv_cmd);
                                 if let Err(e) = writer.write_all(cmd.as_bytes()).await {
-                                    log_to_file(format!("Failed to send command to mpv: {e}"));
+                                    write_log(format!("Failed to send command to mpv: {e}"));
                                     break;
                                 }
                             }
@@ -143,7 +143,7 @@ impl MpvClient {
                                                     if let Err(e) =
                                                         tx_event.send(MpvEvent::ListChange(mpv_ids)).await
                                                     {
-                                                        log_to_file(format!("Failed to send ListChange: {e}"));
+                                                        write_log(format!("Failed to send ListChange: {e}"));
                                                     }
                                                     if let Some(item) = items
                                                         .iter()
@@ -154,7 +154,7 @@ impl MpvClient {
                                                                 .send(MpvEvent::StartPlaying(url.to_string()))
                                                                 .await
                                                             {
-                                                                log_to_file(format!("Failed to send StartPlaying: {e}"));
+                                                                write_log(format!("Failed to send StartPlaying: {e}"));
                                                             }
                                                         }
                                                     }
@@ -166,7 +166,7 @@ impl MpvClient {
                                                         .send(MpvEvent::VolumeChange(volume as u8))
                                                         .await
                                                     {
-                                                        log_to_file(format!("Failed to send VolumeChange: {e}"));
+                                                        write_log(format!("Failed to send VolumeChange: {e}"));
                                                     }
                                                 }
                                             }
@@ -176,7 +176,7 @@ impl MpvClient {
                                                         .send(MpvEvent::PauseChange(is_paused))
                                                         .await
                                                     {
-                                                        log_to_file(format!("Failed to send PauseChange: {e}"));
+                                                        write_log(format!("Failed to send PauseChange: {e}"));
                                                     }
                                                 }
                                             }
@@ -188,7 +188,7 @@ impl MpvClient {
                             }
                             Ok(None) => break,
                             Err(e) => {
-                                log_to_file(format!("MPV socket read error: {e}"));
+                                write_log(format!("MPV socket read error: {e}"));
                                 break;
                             }
                         }

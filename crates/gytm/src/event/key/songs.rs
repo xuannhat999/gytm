@@ -3,7 +3,7 @@ use crate::event::table::handle_table_event;
 use crate::notification::NotifyType;
 use crossterm::event::{KeyCode, KeyEvent};
 use gytm_core::api::ApiRequest;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::MpvClient;
 
 pub(super) fn handle_songs_key(key_event: KeyEvent, app: &mut App, player: &mut MpvClient) {
@@ -23,7 +23,7 @@ pub(super) fn handle_songs_key(key_event: KeyEvent, app: &mut App, player: &mut 
                             i,
                             Some(list.playlist_id.clone()),
                         ) {
-                            log_to_file(&e);
+                            write_log(&e);
                         } else {
                             app.focus_area = FocusArea::Queue;
                         }
@@ -44,7 +44,7 @@ pub(super) fn handle_songs_key(key_event: KeyEvent, app: &mut App, player: &mut 
                 .cloned()
             {
                 if let Err(e) = app.append_song_to_queue(player, song) {
-                    log_to_file(&e);
+                    write_log(&e);
                 }
             }
         }

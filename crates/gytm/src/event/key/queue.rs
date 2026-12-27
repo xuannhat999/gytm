@@ -2,7 +2,7 @@ use crate::app::App;
 use crate::event::table::handle_table_event;
 use crate::state::PlayMode;
 use crossterm::event::{KeyCode, KeyEvent};
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::{MpvClient, MpvCommand};
 
 pub(super) fn handle_queue_event(key_event: KeyEvent, app: &mut App, player: &mut MpvClient) {
@@ -31,14 +31,14 @@ pub(super) fn handle_queue_event(key_event: KeyEvent, app: &mut App, player: &mu
             if let Some(i) = app.queue_tablestate.selected() {
                 if app.player_state.play_mode == PlayMode::DefaultMode {
                     if let Err(e) = player.send_cmd(MpvCommand::PlayPos(i)) {
-                        log_to_file(&e);
+                        write_log(&e);
                     }
                 } else {
                     if let Some(song) = app.queue_state.queue.get(i) {
                         if let Some(pos) = app.get_mpv_idx(&song.video_id)
                             && let Err(e) = player.send_cmd(MpvCommand::PlayPos(pos))
                         {
-                            log_to_file(&e);
+                            write_log(&e);
                         }
                     }
                 }

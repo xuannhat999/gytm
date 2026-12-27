@@ -4,7 +4,7 @@ use crate::notification::{NotificationManager, NotifyType};
 use crate::state::{ClientState, Persist, PlayMode, PlayerState, QueueState};
 use gytm_core::api::ApiRequest;
 use gytm_core::cookies::{Account, Browser, BrowserProfile, GeckoContainer};
-use gytm_core::error::{YResult, log_to_file};
+use gytm_core::error::{YResult, write_log};
 use gytm_core::player::{MpvClient, MpvCommand};
 use gytm_core::{Playlist, PrivacyType, Song};
 use ratatui::widgets::{ListState, ScrollbarState, TableState};
@@ -315,7 +315,7 @@ impl App {
         mpv_idx: usize,
     ) {
         if let Err(e) = player.send_cmd(MpvCommand::RemovePos(mpv_idx)) {
-            log_to_file(&e);
+            write_log(&e);
         } else {
             if let Some(playing_idx) = self.playing_song_idx {
                 if playing_idx > idx {

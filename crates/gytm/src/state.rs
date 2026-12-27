@@ -1,7 +1,7 @@
 use gytm_core::Song;
 use gytm_core::api::ClientContext;
 use gytm_core::cookies::{Account, Browser, BrowserProfile, GeckoContainer};
-use gytm_core::error::{YError, YResult, log_to_file};
+use gytm_core::error::{YError, YResult, write_log};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs, path::PathBuf};
 
@@ -20,7 +20,7 @@ pub trait Persist: Sized + Default + Serialize + DeserializeOwned {
             let content = fs::read_to_string(&path)?;
             match serde_json::from_str(&content) {
                 Ok(state) => return Ok(state),
-                Err(e) => log_to_file(&e),
+                Err(e) => write_log(&e),
             }
         }
         Self::create()

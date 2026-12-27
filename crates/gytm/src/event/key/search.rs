@@ -2,7 +2,7 @@ use crate::app::{ApiLoadingKind, App, FocusArea, PopupState, SearchSongSource};
 use crate::event::table::handle_table_event;
 use crossterm::event::KeyCode;
 use gytm_core::api::ApiRequest;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::MpvClient;
 
 pub(super) fn handle_search_albums_key(app: &mut App, key_code: KeyCode) {
@@ -44,7 +44,7 @@ pub(super) fn handle_search_songs_key(app: &mut App, player: &MpvClient, key_cod
         KeyCode::Char('a') => {
             if let Some(song) = app.selected_search_song() {
                 if let Err(e) = app.append_song_to_queue(player, song.clone()) {
-                    log_to_file(&e);
+                    write_log(&e);
                 }
             }
         }

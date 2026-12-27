@@ -7,8 +7,8 @@ use crate::api::client::payloads::{
 };
 use crate::api::{USER_AGENT, YTM_URL};
 use crate::cookies;
-use crate::error::{YError, YResult};
-use crate::{PrivacyType, SearchType, Song};
+use crate::error::{YError, YResult, write_log};
+use crate::{PrivacyType, SearchType};
 use reqwest::{
     Client, RequestBuilder,
     cookie::Jar,
@@ -324,8 +324,7 @@ impl YtmClient {
         Ok(())
     }
 
-    pub async fn save_to_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
-        let video_id = &song.video_id;
+    pub async fn save_to_playlist(&self, video_id: &str, playlist_id: &str) -> YResult<()> {
         let actions = vec![ActionsContent {
             action: "ACTION_ADD_VIDEO",
             added_video_id: Some(video_id),
@@ -353,9 +352,12 @@ impl YtmClient {
         }
     }
 
-    pub async fn remove_from_playlist(&self, song: &Song, playlist_id: &str) -> YResult<()> {
-        let video_id = &song.video_id;
-        let set_video_id = &song.set_video_id;
+    pub async fn remove_from_playlist(
+        &self,
+        video_id: &str,
+        set_video_id: &str,
+        playlist_id: &str,
+    ) -> YResult<()> {
         let actions = vec![ActionsContent {
             action: "ACTION_REMOVE_VIDEO",
             added_video_id: None,
@@ -385,8 +387,7 @@ impl YtmClient {
         }
     }
 
-    pub async fn unlike_song(&self, song: &Song) -> YResult<()> {
-        let video_id = &song.video_id;
+    pub async fn unlike_song(&self, video_id: &str) -> YResult<()> {
         let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
@@ -405,9 +406,7 @@ impl YtmClient {
         Ok(())
     }
 
-    pub async fn like_song(&self, song: &Song) -> YResult<()> {
-        let video_id = &song.video_id;
-
+    pub async fn like_song(&self, video_id: &str) -> YResult<()> {
         let body = TargetPayload {
             context: self.get_context(),
             target: TargetContent {
@@ -424,6 +423,10 @@ impl YtmClient {
 
         response.error_for_status()?;
         Ok(())
+    }
+    pub async fn get_playlist_info(&self, browse_id: &str) {
+        //TODO: implement this
+        todo!()
     }
 }
 async fn build_client_fields(jar: Jar) -> YResult<(Client, String, String)> {

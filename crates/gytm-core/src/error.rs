@@ -100,7 +100,7 @@ fn log_file_path() -> Option<PathBuf> {
         .clone()
 }
 
-pub fn log_to_file<T: Display>(message: T) {
+pub fn write_log<T: Display>(message: T) {
     let Some(file_path) = log_file_path() else {
         return;
     };

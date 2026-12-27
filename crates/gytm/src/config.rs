@@ -1,5 +1,5 @@
 use crate::theme::Theme;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use std::{fs, path::PathBuf};
 
 #[derive(Debug, Clone)]
@@ -37,7 +37,7 @@ impl Config {
         let content = match fs::read_to_string(&path) {
             Ok(c) => c,
             Err(e) => {
-                log_to_file(format!("Cannot read config: {}", e));
+                write_log(format!("Cannot read config: {}", e));
                 return Config::default();
             }
         };
@@ -45,7 +45,7 @@ impl Config {
         let table: serde_json::Value = match basic_toml::from_str(&content) {
             Ok(v) => v,
             Err(e) => {
-                log_to_file(format!("Config parse error at {}: {}", path.display(), e));
+                write_log(format!("Config parse error at {}: {}", path.display(), e));
                 return Config::default();
             }
         };
@@ -57,7 +57,7 @@ impl Config {
 
         for key in table.keys() {
             if !VALID_KEYS.contains(&key.as_str()) {
-                log_to_file(format!("Unknown config key: {}", key));
+                write_log(format!("Unknown config key: {}", key));
             }
         }
 

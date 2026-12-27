@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::config::Config;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use ratatui::{Frame, layout::Rect, style::Style};
 use ratatui_notifications::{Anchor, AutoDismiss, Level, Notification, Notifications};
 
@@ -67,7 +67,7 @@ impl NotificationManager {
             .build()
             && let Err(e) = self.inner.add(notif)
         {
-            log_to_file(&e);
+            write_log(&e);
         }
     }
 }

@@ -19,7 +19,7 @@ use crate::{
         Browser, BrowserProfile, copy_sqlite_with_wal, format_cookie_string,
         get_file_path_from_root_and_filename,
     },
-    error::{YError, YResult, log_to_file},
+    error::{YError, YResult, write_log},
 };
 
 type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;
@@ -125,7 +125,7 @@ fn read_chromium_cookies_with_keys(
         }
     }
     if failed_count > 0 {
-        log_to_file(format!(
+        write_log(format!(
             "Failed to decrypt {failed_count} Chromium cookie(s); first error: {}",
             first_error.as_deref().unwrap_or("unknown error")
         ));
@@ -294,7 +294,7 @@ async fn get_linux_keyring_passwords(crypt_name: &str) -> Vec<String> {
     let connection = match DbusConnection::session().await {
         Ok(connection) => connection,
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "Failed to connect to D-Bus session bus for keyring: {e}"
             ));
             return passwords;
@@ -352,7 +352,7 @@ async fn get_password_libsecret(
     let message = match libsecret_call(connection, "SearchItems", &attributes).await {
         Ok(message) => message,
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "libsecret SearchItems failed for schema '{schema}': {e}"
             ));
             return None;
@@ -362,7 +362,7 @@ async fn get_password_libsecret(
         match message.body().deserialize() {
             Ok(items) => items,
             Err(e) => {
-                log_to_file(format!(
+                write_log(format!(
                     "libsecret SearchItems response was invalid for schema '{schema}': {e}"
                 ));
                 return None;
@@ -375,7 +375,7 @@ async fn get_password_libsecret(
         let message = match libsecret_call(connection, "Unlock", vec![item.clone()]).await {
             Ok(message) => message,
             Err(e) => {
-                log_to_file(format!(
+                write_log(format!(
                     "libsecret Unlock failed for schema '{schema}': {e}"
                 ));
                 return None;
@@ -385,7 +385,7 @@ async fn get_password_libsecret(
             match message.body().deserialize() {
                 Ok(result) => result,
                 Err(e) => {
-                    log_to_file(format!(
+                    write_log(format!(
                         "libsecret Unlock response was invalid for schema '{schema}': {e}"
                     ));
                     return None;
@@ -394,13 +394,13 @@ async fn get_password_libsecret(
         if let Some(item) = unlocked.first() {
             item.clone()
         } else if prompt.as_str() != "/" {
-            log_to_file(format!(
+            write_log(format!(
                 "libsecret Unlock requires interactive prompt '{}' for schema '{schema}'",
                 prompt.as_str()
             ));
             return None;
         } else {
-            log_to_file(format!(
+            write_log(format!(
                 "libsecret Unlock returned no unlocked item for schema '{schema}'"
             ));
             return None;
@@ -411,14 +411,14 @@ async fn get_password_libsecret(
         match libsecret_call(connection, "OpenSession", &("plain", Variant::new(""))).await {
             Ok(message) => message,
             Err(e) => {
-                log_to_file(format!("libsecret OpenSession failed: {e}"));
+                write_log(format!("libsecret OpenSession failed: {e}"));
                 return None;
             }
         };
     let (_output, session): (Variant, OwnedObjectPath) = match message.body().deserialize() {
         Ok(session) => session,
         Err(e) => {
-            log_to_file(format!("libsecret OpenSession response was invalid: {e}"));
+            write_log(format!("libsecret OpenSession response was invalid: {e}"));
             return None;
         }
     };
@@ -427,7 +427,7 @@ async fn get_password_libsecret(
         match libsecret_call(connection, "GetSecrets", &(vec![item.clone()], session)).await {
             Ok(message) => message,
             Err(e) => {
-                log_to_file(format!("libsecret GetSecrets failed: {e}"));
+                write_log(format!("libsecret GetSecrets failed: {e}"));
                 return None;
             }
         };
@@ -435,7 +435,7 @@ async fn get_password_libsecret(
         match message.body().deserialize() {
             Ok(reply) => reply,
             Err(e) => {
-                log_to_file(format!("libsecret GetSecrets response was invalid: {e}"));
+                write_log(format!("libsecret GetSecrets response was invalid: {e}"));
                 return None;
             }
         };
@@ -495,7 +495,7 @@ async fn get_password_kwallet_from_service(
     let message = match kwallet_call(connection, service, object_path, "networkWallet", ()).await {
         Ok(message) => message,
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "KWallet networkWallet call failed for service '{service}': {e}"
             ));
             return None;
@@ -504,7 +504,7 @@ async fn get_password_kwallet_from_service(
     let network_wallet: String = match message.body().deserialize() {
         Ok(network_wallet) => network_wallet,
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "KWallet networkWallet response was invalid for service '{service}': {e}"
             ));
             return None;
@@ -521,20 +521,20 @@ async fn get_password_kwallet_from_service(
     {
         Ok(message) => message,
         Err(e) => {
-            log_to_file(format!("KWallet open failed for service '{service}': {e}"));
+            write_log(format!("KWallet open failed for service '{service}': {e}"));
             return None;
         }
     };
     let handle: i32 = match message.body().deserialize() {
         Ok(handle) if handle >= 0 => handle,
         Ok(handle) => {
-            log_to_file(format!(
+            write_log(format!(
                 "KWallet open returned invalid handle {handle} for service '{service}'"
             ));
             return None;
         }
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "KWallet open response was invalid for service '{service}': {e}"
             ));
             return None;
@@ -552,14 +552,14 @@ async fn get_password_kwallet_from_service(
         Ok(message) => match message.body().deserialize::<String>() {
             Ok(password) => Some(password),
             Err(e) => {
-                log_to_file(format!(
+                write_log(format!(
                     "KWallet readPassword response was invalid for service '{service}': {e}"
                 ));
                 None
             }
         },
         Err(e) => {
-            log_to_file(format!(
+            write_log(format!(
                 "KWallet readPassword failed for service '{service}': {e}"
             ));
             None
@@ -574,7 +574,7 @@ async fn get_password_kwallet_from_service(
     )
     .await
     {
-        log_to_file(format!("KWallet close failed for service '{service}': {e}"));
+        write_log(format!("KWallet close failed for service '{service}': {e}"));
     }
     let password = password?;
     if password.is_empty() {

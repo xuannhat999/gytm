@@ -8,7 +8,7 @@ use gytm_core::api::{ApiRequest, ClientContext};
 use gytm_core::cookies::{
     self, ALL_BROWSERS, BrowserEngine, get_gecko_containers_from_profile, get_profiles_from_browser,
 };
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use ratatui::widgets::ListState;
 
 pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
@@ -140,7 +140,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             }
                             Err(e) => {
                                 app.noti.notify(NotifyType::Error, e.to_string());
-                                log_to_file(e);
+                                write_log(e);
                             }
                         }
                     }
@@ -226,7 +226,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                             }
                         }
                         Err(e) => {
-                            log_to_file(e);
+                            write_log(e);
                         }
                     }
                 }
@@ -279,7 +279,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                                 };
                             }
                             Err(e) => {
-                                log_to_file(e);
+                                write_log(e);
                             }
                         }
                     } else {
@@ -296,7 +296,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                                 };
                             }
                             Err(e) => {
-                                log_to_file(&e);
+                                write_log(&e);
                             }
                         }
                     }
@@ -345,7 +345,7 @@ pub(super) fn handle_popup_key(key_event: KeyEvent, app: &mut App) {
                                 profiles_liststate,
                             };
                         }
-                        Err(e) => log_to_file(e),
+                        Err(e) => write_log(e),
                     }
                 }
             }

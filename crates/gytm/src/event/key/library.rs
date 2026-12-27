@@ -31,6 +31,9 @@ pub(super) fn handle_playlists_key(app: &mut App, key_code: KeyCode) {
             };
         }
         KeyCode::Enter => app.play_list(FocusArea::Playlists),
+        KeyCode::Char('e') => {
+            // TODO: add feat edit playlist
+        }
         _ => {}
     }
 }

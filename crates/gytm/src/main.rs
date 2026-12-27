@@ -15,7 +15,7 @@ use crate::worker::spawn_api_worker;
 use crossterm::event::{Event, EventStream};
 use futures_util::StreamExt;
 use gytm_core::api::{ApiRequest, ApiResponse, YtmClient, YtmService};
-use gytm_core::error::{YResult, log_to_file};
+use gytm_core::error::{YResult, write_log};
 use gytm_core::player::{MpvClient, MpvCommand, MpvEvent};
 use ratatui::DefaultTerminal;
 use std::{env, time::Duration};
@@ -69,7 +69,7 @@ async fn main() -> YResult<()> {
     let ytm_client = match ytm_client {
         Ok(d) => d,
         Err(e) => {
-            log_to_file(&e);
+            write_log(&e);
             std::process::exit(1);
         }
     };

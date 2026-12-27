@@ -1,4 +1,4 @@
-use crate::error::{YError, YResult, log_to_file};
+use crate::error::{YError, YResult, write_log};
 use reqwest::cookie::Jar;
 use std::{
     fs::{File, OpenOptions},
@@ -54,7 +54,7 @@ pub async fn load_cookies(
 ) -> YResult<(Jar, String)> {
     let result = load_cookies_inner(browser, profile, container).await;
     if let Err(e) = &result {
-        log_to_file(format!(
+        write_log(format!(
             "Failed to load cookies from :\n - BROWSER: {:?}\n - PROFILE: {:?}\n - CONTAINER: {:?}\n - Error: {e}",
             browser, profile, container
         ));
@@ -85,7 +85,7 @@ async fn load_cookies_inner(
             build_jar_from_chromium_cookies(exp_filtered_cookies)
         }
     };
-    log_to_file(format!(
+    write_log(format!(
         "Loaded cookies from:\n - BROWSER: {:?}\n - PROFILE: {:?}\n - CONTAINER: {:?}",
         browser, profile, container
     ));

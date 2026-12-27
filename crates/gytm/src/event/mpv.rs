@@ -1,7 +1,7 @@
 use crate::app::{App, PlayerStatus};
 use crate::helper;
 use crate::state::Persist;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::MpvEvent;
 use std::fs;
 
@@ -29,7 +29,7 @@ pub fn handle_mpv_event(app: &mut App, event: MpvEvent) {
         MpvEvent::VolumeChange(vol) => {
             app.player_state.volume = vol;
             if let Err(e) = app.player_state.save() {
-                log_to_file(&e);
+                write_log(&e);
             }
         }
         MpvEvent::TimePos(pos) => {

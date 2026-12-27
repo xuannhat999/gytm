@@ -10,7 +10,7 @@ use crate::config::Config;
 use crate::notification::NotifyType;
 use crossterm::event::{KeyCode, KeyEvent};
 use gytm_core::api::ApiRequest;
-use gytm_core::error::log_to_file;
+use gytm_core::error::write_log;
 use gytm_core::player::MpvClient;
 
 pub(crate) fn handle_key_events(
@@ -52,7 +52,7 @@ pub(crate) fn handle_key_events(
                 }
                 KeyCode::Char('c') => {
                     if let Err(e) = app.clear_queue(player) {
-                        log_to_file(&e);
+                        write_log(&e);
                     } else {
                         app.noti
                             .notify(NotifyType::Success, String::from("Cleared Queue"));
